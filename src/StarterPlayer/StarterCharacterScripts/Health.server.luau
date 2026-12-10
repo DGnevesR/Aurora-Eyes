@@ -1,0 +1,2 @@
+-- Substitui o script "Health" padrão do Roblox (que regenera vida sozinho).
+-- A vida só volta com cura, poção ou Altar; a regen opcional fica no StatsService.

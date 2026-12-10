@@ -1,0 +1,14 @@
+# Binário do Rojo (baixe em https://github.com/rojo-rbx/rojo/releases — versão 7.7.1)
+tools/rojo/
+
+# Arquivos temporários / do sistema
+*.rbxl.lock
+*.rbxlx.lock
+.DS_Store
+Thumbs.db
+__pycache__/
+
+# Fontes do Blender (grandes; o que vai pro jogo é o FBX exportado)
+*.blend
+*.blend1
+build/
