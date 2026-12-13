@@ -37,6 +37,10 @@ Keys.Remotes = {
 	ShowLore = { Name = "ShowLore", Kind = "RemoteEvent" },
 	-- servidor → cliente: aviso curto na tela (texto, tipo)
 	Notify = { Name = "Notify", Kind = "RemoteEvent" },
+	-- cliente → servidor (RemoteFunction): resgatar um código do menu de Configurações → (ok, msg)
+	RedeemCode = { Name = "RedeemCode", Kind = "RemoteFunction" },
+	-- cliente → servidor (RemoteFunction): viajar para a praça de uma região (RegionId) → (ok, msg)
+	RequestTravel = { Name = "RequestTravel", Kind = "RemoteFunction" },
 }
 
 -- Atributos replicados no objeto Player (o servidor escreve; o cliente só lê)
@@ -63,7 +67,7 @@ Keys.Attr = {
 	StatPrefix = "Stat_", -- Stat_Vigor, Stat_Forca, ...
 	-- Magia (Fase 3)
 	Spells = "Spells", -- magias desbloqueadas, separadas por vírgula
-	HotbarCombat = "HotbarCombat", -- 4 Ids separados por vírgula ("" = vazio)
+	HotbarCombat = "HotbarCombat", -- GameConfig.Hotbar.Combat Ids separados por vírgula ("" = vazio)
 	HotbarSupport = "HotbarSupport", -- 2 Ids
 	RankPrefix = "Rank_", -- Rank_Fogo = 1..5
 	MasteryPrefix = "Mastery_", -- Mastery_Fogo = maestria atual
@@ -73,6 +77,8 @@ Keys.Attr = {
 	-- Runas (Fase 4)
 	Inventory = "Inventory", -- JSON { ItemId: quantidade }
 	RunesSeen = "RunesSeen", -- SpellIds cujas runas o jogador já viu (pode fabricar), por vírgula
+	-- Códigos
+	CanFly = "CanFly", -- true = pode voar (tecla F); vale até sair do jogo
 }
 
 -- Tags do CollectionService

@@ -104,6 +104,9 @@ local function setup(model: Instance)
 		warn(`[DummyService] {model:GetFullName()} precisa de Humanoid e de uma peça`)
 		return
 	end
+	if model:GetAttribute("BossName") == nil then
+		model:SetAttribute("BossName", "Boneco de Treino") -- barra de chefe do topo (UI/BossBar)
+	end
 	humanoid.MaxHealth = DummyConfig.MaxHealth
 	humanoid.Health = DummyConfig.MaxHealth
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None

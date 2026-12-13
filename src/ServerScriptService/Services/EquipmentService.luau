@@ -13,6 +13,7 @@ local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 local CombatMath = require(ReplicatedStorage.Shared.CombatMath)
 local ItemVisuals = require(ReplicatedStorage.Shared.ItemVisuals)
 local Keys = require(ReplicatedStorage.Shared.Keys)
+local RigUtil = require(ReplicatedStorage.Shared.RigUtil)
 local DataService = require(ServerScriptService.Services.DataService)
 local Net = require(ServerScriptService.Services.Net)
 
@@ -38,9 +39,8 @@ function EquipmentService.getWeapon(player: Player): CombatMath.Weapon
 end
 
 local function attach(character: Model, folder: Folder, itemId: string, handName: string)
-	local hand = character:FindFirstChild(handName)
-	local handGrip = hand and hand:FindFirstChild(if handName == "RightHand" then "RightGripAttachment" else "LeftGripAttachment")
-	if not handGrip or not handGrip:IsA("Attachment") then
+	local handGrip = RigUtil.gripAttachment(character, if handName == "RightHand" then "Right" else "Left") -- R6 ou R15
+	if not handGrip then
 		return
 	end
 	local model = ItemVisuals.build(itemId)
@@ -180,8 +180,8 @@ function EquipmentService.Start()
 
 	DataService.onLoaded(function(player)
 		player.CharacterAdded:Connect(function(character)
-			character:WaitForChild("RightHand", 10)
-			character:WaitForChild("LeftHand", 10)
+			RigUtil.waitHand(character, "Right", 10)
+			RigUtil.waitHand(character, "Left", 10)
 			refreshVisuals(player)
 		end)
 		if player.Character then

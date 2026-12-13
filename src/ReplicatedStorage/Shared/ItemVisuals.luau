@@ -102,8 +102,74 @@ local function placeholder(itemId: string): Model
 	return model
 end
 
+-- Brilho preso à arma (vídeo 7: cada arma solta partículas próprias) nas peças Neon
+local function addGlow(part: BasePart, color: Color3)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Brilho"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(color)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.18), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.5, 0.9)
+	e.Rate = 6
+	e.Speed = NumberRange.new(0.3, 0.8)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Drag = 3
+	e.Parent = part
+end
+
+-- Arma feita no Blender (MeshLibrary, categoria "Items"): peças coloridas soldadas a um cabo
+-- invisível na origem (onde a mão segura), com Grip (+Y para a ponta) e Tip opcional.
+local function fromMeshes(itemId: string): Model?
+	local ok, MeshLibrary = pcall(require, script.Parent.MeshLibrary)
+	if not ok then
+		return nil
+	end
+	local res = MeshLibrary.Resolve("Items", itemId)
+	if not res then
+		return nil
+	end
+	local model = Instance.new("Model")
+	model.Name = itemId
+	local handle = part(model, "Handle", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, Color3.new(1, 1, 1))
+	handle.Transparency = 1
+	local grip = Instance.new("Attachment")
+	grip.Name = "Grip"
+	grip.Parent = handle
+	model.PrimaryPart = handle
+	local meta = res.Meta
+	local glow = if meta.Glow then Color3.fromRGB(meta.Glow[1], meta.Glow[2], meta.Glow[3]) else nil
+	local glowCount = 0
+	for _, entry in res.Parts do
+		local p = MeshLibrary.MakePart(entry, 1)
+		p.Anchored = false
+		p.Parent = model
+		weld(handle, p)
+		if glow and p.Material == Enum.Material.Neon and glowCount < 2 then
+			addGlow(p, glow)
+			glowCount += 1
+		end
+	end
+	if meta.Tip then
+		local tip = Instance.new("Attachment")
+		tip.Name = "Tip"
+		tip.Position = Vector3.new(meta.Tip[1], meta.Tip[2], meta.Tip[3])
+		tip.Parent = handle
+	end
+	if meta.Trail then
+		model:SetAttribute("TrailA", Color3.fromRGB(meta.Trail[1][1], meta.Trail[1][2], meta.Trail[1][3]))
+		model:SetAttribute("TrailB", Color3.fromRGB(meta.Trail[2][1], meta.Trail[2][2], meta.Trail[2][3]))
+	end
+	return model
+end
+
 -- Retorna um modelo novo (clone) do item, com Attachment "Grip"
 function ItemVisuals.build(itemId: string): Model
+	local meshModel = fromMeshes(itemId)
+	if meshModel then
+		return meshModel
+	end
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local items = assets and assets:FindFirstChild("Items")
 	local ready = items and items:FindFirstChild(itemId)

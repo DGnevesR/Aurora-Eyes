@@ -1,7 +1,7 @@
 --!strict
--- Grimoire — menu do Grimório (tecla G): os 9 elementos com ícone/cor do rank e barra de maestria;
--- à direita, as magias do elemento escolhido (combate e suporte) com o que falta para usar e os
--- botões para montar a hotbar (o servidor confere em SetHotbar).
+-- Grimoire — menu do Grimório (tecla G), no visual ornamentado (UI/Skin): moldura de ferro com runas,
+-- faixa do título com dragões, abas dos 9 elementos (medalhão, rank e maestria) e, no pergaminho, as
+-- magias do elemento escolhido em cartões com os botões das teclas (o servidor confere em SetHotbar).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,22 +9,27 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
 local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
 local SupportConfig = require(ReplicatedStorage.Configs.SupportConfig)
+local UiAssets = require(ReplicatedStorage.Configs.UiAssets)
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellState = require(script.Parent.Parent.Controllers.SpellState)
 local GrimoireRow = require(script.Parent.GrimoireRow)
-local Theme = require(script.Parent.Theme)
+local Skin = require(script.Parent.Skin)
 
 local player = Players.LocalPlayer
 
 local Grimoire = {}
 
+local W, H = 960, 640 -- tamanho do painel (encolhe com UIScale em telas pequenas)
+local COL_W = 250 -- coluna das abas
+
 local root: Frame? = nil
-local elementButtons: { [string]: { button: TextButton, rank: TextLabel, fill: Frame } } = {}
+local elementButtons: { [string]: { button: ImageButton, rank: TextLabel, fill: Frame } } = {}
 local list: ScrollingFrame
 local header: TextLabel
 local masteryText: TextLabel
+local masteryFill: Frame
 local selected = ElementConfig.Order[1]
 
 local function assign(kind: string, slot: number, id: string)
@@ -39,29 +44,32 @@ local function refreshElements()
 	for element, ui in elementButtons do
 		local rank = ElementConfig.Ranks[SpellState.rank(element)]
 		ui.rank.Text = `{rank.Icon} {rank.Name}`
-		ui.rank.TextColor3 = rank.Color
+		ui.rank.TextColor3 = rank.Color:Lerp(Color3.new(1, 1, 1), 0.35)
 		local m, cap = masteryInfo(element)
 		ui.fill.Size = UDim2.fromScale(if cap then math.clamp(m / cap, 0, 1) else 1, 1)
-		ui.button.BackgroundColor3 = if element == selected then Theme.Colors.PanelLight else Theme.Colors.Panel
+		ui.button.Image = UiAssets.Images[if element == selected then "AbaAtiva" else "Aba"]
 	end
 end
 
 local function refreshSpells()
 	for _, child in list:GetChildren() do
-		if child:IsA("Frame") then
+		if child:IsA("GuiObject") then
 			child:Destroy()
 		end
 	end
 	local info = ElementConfig.Elements[selected]
 	local rank = ElementConfig.Ranks[SpellState.rank(selected)]
-	header.Text = `{info.DisplayName} — <font color="#{rank.Color:ToHex()}">{rank.Name}</font>`
+	header.Text = string.upper(`{info.DisplayName} — {rank.Name}`)
+	header.TextColor3 = info.Color:Lerp(Skin.Colors.Ink, 0.55)
 	local m, cap = masteryInfo(selected)
+	masteryFill.BackgroundColor3 = info.Color
+	masteryFill.Size = UDim2.fromScale(if cap then math.clamp(m / cap, 0, 1) else 1, 1)
 	if not cap then
 		masteryText.Text = "Rank máximo."
 	elseif m >= cap then
 		masteryText.Text = "Maestria completa! Faça a Provação num Santuário Elemental."
 	else
-		masteryText.Text = `Maestria: {math.floor(m)} / {cap} (acerte magias de {info.DisplayName})`
+		masteryText.Text = `Maestria: {math.floor(m)} / {cap} EXP (acerte magias de {info.DisplayName})`
 	end
 
 	local order = 0
@@ -85,12 +93,7 @@ local function refreshSpells()
 		end
 	end
 	if order == 0 then
-		local empty = Theme.label({ Size = UDim2.new(1, -8, 0, 30), Text = "Nenhuma magia deste elemento ainda.", TextColor3 = Theme.Colors.TextDim })
-		local holder = Instance.new("Frame")
-		holder.BackgroundTransparency = 1
-		holder.Size = UDim2.new(1, -8, 0, 30)
-		empty.Parent = holder
-		holder.Parent = list
+		Skin.text({ Size = UDim2.new(1, -8, 0, 30), Text = "Nenhuma magia deste elemento ainda.", TextColor3 = Skin.Colors.InkDim }).Parent = list
 	end
 end
 
@@ -126,100 +129,179 @@ function Grimoire.toggle()
 	end
 end
 
+local function buildTab(column: Instance, i: number, element: string)
+	local info = ElementConfig.Elements[element]
+	local b = Skin.button("Aba", { Size = UDim2.new(1, 0, 0, 56), LayoutOrder = i }, 0.6)
+	b.Parent = column
+	Skin.icon("E_" .. element, { Size = UDim2.fromOffset(44, 44), Position = UDim2.fromOffset(8, 6) }).Parent = b
+	Skin.text({
+		Position = UDim2.fromOffset(58, 6),
+		Size = UDim2.new(1, -66, 0, 22),
+		FontFace = Skin.Title,
+		TextSize = 17,
+		Text = info.DisplayName,
+	}, true).Parent = b
+	local rank = Skin.text({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 8),
+		Size = UDim2.fromOffset(110, 18),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = 12,
+		FontFace = Skin.BodyBold,
+	}, true)
+	rank.Parent = b
+	local fill = Skin.progress(b, { Position = UDim2.new(0, 60, 1, -18), Size = UDim2.new(1, -76, 0, 7) }, info.Color)
+	elementButtons[element] = { button = b, rank = rank, fill = fill }
+	b.Activated:Connect(function()
+		selected = element
+		refresh()
+	end)
+end
+
 local function build()
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "Grimorio"
 	screen.ResetOnSpawn = false
 	screen.DisplayOrder = 5
+	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- filhos sempre acima do pai (o pergaminho não cobre o texto)
 	screen.Parent = player:WaitForChild("PlayerGui")
 
-	local panel = Theme.panel({
-		Name = "Painel",
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.47),
-		Size = UDim2.fromOffset(820, 500),
-		Visible = false,
-	})
+	local panel = Instance.new("Frame")
+	panel.Name = "Painel"
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(W, H)
+	panel.BackgroundTransparency = 1
+	panel.Visible = false
 	panel.Parent = screen
 	root = panel
-	local size = Instance.new("UISizeConstraint")
-	size.MaxSize = Vector2.new(820, 500)
-	size.Parent = panel
+	local scale = Instance.new("UIScale")
+	scale.Parent = panel
+	local function fit()
+		local camera = workspace.CurrentCamera
+		local view = if camera then camera.ViewportSize else Vector2.new(1280, 720)
+		scale.Scale = math.min(1, (view.X - 20) / W, (view.Y - 60) / (H + 60))
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
 
-	Theme.label({
-		Position = UDim2.fromOffset(18, 10),
-		Size = UDim2.new(1, -80, 0, 32),
-		Font = Theme.FontTitle,
-		TextSize = 28,
-		TextColor3 = Theme.Colors.Gold,
-		Text = "Grimório",
+	-- fundo de ferro escuro + moldura 9-slice + faixa de runas no topo
+	local back = Instance.new("Frame")
+	back.Name = "Fundo"
+	back.Position = UDim2.fromOffset(18, 18)
+	back.Size = UDim2.new(1, -36, 1, -36)
+	back.BackgroundColor3 = Color3.fromRGB(24, 20, 22)
+	back.BackgroundTransparency = 0.04
+	back.BorderSizePixel = 0
+	back.Parent = panel
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(Color3.fromRGB(70, 64, 66), Color3.fromRGB(26, 22, 24))
+	grad.Rotation = 90
+	grad.Parent = back
+	Skin.image("Runas", {
+		Position = UDim2.fromOffset(40, 34),
+		Size = UDim2.new(1, -80, 0, 22),
+		ScaleType = Enum.ScaleType.Tile,
+		TileSize = UDim2.fromOffset(234, 22),
+		ImageTransparency = 0.15,
 	}).Parent = panel
-	local close = Theme.button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(30, 30), Text = "X" })
+	Skin.image("Moldura", { Size = UDim2.fromScale(1, 1), ZIndex = 3 }, 0.62).Parent = panel
+
+	-- faixa do título com o livro, por cima da borda de cima
+	local banner = Skin.image("Faixa", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 6),
+		Size = UDim2.fromOffset(520, 146),
+		ZIndex = 5,
+	})
+	banner.Parent = panel
+	Skin.image("Livro", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, -96, 0.5, -6),
+		Size = UDim2.fromOffset(60, 45),
+		ZIndex = 6,
+	}).Parent = banner
+	Skin.text({
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 30, 0.5, 0),
+		Size = UDim2.fromOffset(220, 40),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		FontFace = Skin.Title,
+		TextSize = 26,
+		TextColor3 = Skin.Colors.Gold,
+		Text = "GRIMÓRIO",
+		ZIndex = 6,
+	}, true).Parent = banner
+	local close = Skin.button("Fechar", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -30, 0, 30),
+		Size = UDim2.fromOffset(46, 46),
+		ZIndex = 6,
+	})
 	close.Parent = panel
 	close.Activated:Connect(Grimoire.close)
 
-	-- Coluna dos elementos
+	-- coluna das abas dos elementos
 	local column = Instance.new("Frame")
+	column.Name = "Elementos"
 	column.BackgroundTransparency = 1
-	column.Position = UDim2.fromOffset(14, 52)
-	column.Size = UDim2.new(0, 210, 1, -66)
+	column.Position = UDim2.fromOffset(40, 70)
+	column.Size = UDim2.new(0, COL_W, 1, -104)
+	column.ZIndex = 4
 	column.Parent = panel
 	local layout = Instance.new("UIListLayout")
 	layout.Padding = UDim.new(0, 4)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = column
 	for i, element in ElementConfig.Order do
-		local info = ElementConfig.Elements[element]
-		local b = Theme.button({ Size = UDim2.new(1, 0, 0, 44), Text = "", LayoutOrder = i })
-		b.Parent = column
-		local dot = Instance.new("Frame")
-		dot.Size = UDim2.fromOffset(12, 12)
-		dot.Position = UDim2.fromOffset(10, 9)
-		dot.BackgroundColor3 = info.Color
-		dot.BorderSizePixel = 0
-		Theme.corner(dot, 6)
-		dot.Parent = b
-		Theme.label({ Position = UDim2.fromOffset(28, 4), Size = UDim2.new(1, -36, 0, 18), Font = Theme.FontBold, Text = info.DisplayName }).Parent = b
-		local rank = Theme.label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 4), Size = UDim2.fromOffset(100, 18), TextXAlignment = Enum.TextXAlignment.Right, TextSize = 12, Font = Theme.FontBold })
-		rank.Parent = b
-		local track = Instance.new("Frame")
-		track.Position = UDim2.new(0, 10, 1, -12)
-		track.Size = UDim2.new(1, -20, 0, 5)
-		track.BackgroundColor3 = Color3.fromRGB(8, 6, 12)
-		track.BorderSizePixel = 0
-		track.Parent = b
-		local fill = Instance.new("Frame")
-		fill.Size = UDim2.fromScale(0, 1)
-		fill.BackgroundColor3 = info.Color
-		fill.BorderSizePixel = 0
-		fill.Parent = track
-		elementButtons[element] = { button = b, rank = rank, fill = fill }
-		b.Activated:Connect(function()
-			selected = element
-			refresh()
-		end)
+		buildTab(column, i, element)
 	end
 
-	-- Detalhes do elemento escolhido
-	header = Theme.label({ Position = UDim2.fromOffset(240, 52), Size = UDim2.new(1, -260, 0, 26), Font = Theme.FontBold, TextSize = 20, RichText = true })
-	header.Parent = panel
-	masteryText = Theme.label({ Position = UDim2.fromOffset(240, 78), Size = UDim2.new(1, -260, 0, 18), TextSize = 13, TextColor3 = Theme.Colors.TextDim })
-	masteryText.Parent = panel
+	-- pergaminho com cabeçalho, maestria e a lista de cartões
+	local page = Skin.image("Pergaminho", {
+		Position = UDim2.fromOffset(COL_W + 54, 66),
+		Size = UDim2.new(1, -(COL_W + 54) - 36, 1, -98),
+		ZIndex = 4,
+	}, 0.55)
+	page.Parent = panel
+	header = Skin.text({ Position = UDim2.fromOffset(34, 24), Size = UDim2.new(1, -68, 0, 28), FontFace = Skin.Title, TextSize = 22 })
+	header.Parent = page
+	masteryText = Skin.text({ Position = UDim2.fromOffset(34, 54), Size = UDim2.new(1, -68, 0, 18), TextSize = 13, TextColor3 = Skin.Colors.InkDim })
+	masteryText.Parent = page
+	masteryFill = Skin.progress(page, { Position = UDim2.fromOffset(34, 78), Size = UDim2.new(1, -68, 0, 9) }, Skin.Colors.Active)
 
 	list = Instance.new("ScrollingFrame")
-	list.Position = UDim2.fromOffset(236, 104)
-	list.Size = UDim2.new(1, -250, 1, -118)
+	list.Name = "Magias"
+	list.Position = UDim2.fromOffset(26, 98)
+	list.Size = UDim2.new(1, -46, 1, -120)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.ScrollBarThickness = 5
-	list.ScrollBarImageColor3 = Theme.Colors.GoldDim
+	list.ScrollBarThickness = 6
+	list.ScrollBarImageColor3 = Skin.Colors.InkDim
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
-	list.Parent = panel
+	list.Parent = page
 	local listLayout = Instance.new("UIListLayout")
-	listLayout.Padding = UDim.new(0, 6)
+	listLayout.Padding = UDim.new(0, 8)
 	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	listLayout.Parent = list
+	local pad = Instance.new("UIPadding")
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.Parent = list
+
+	-- atalhos embaixo à direita
+	Skin.text({
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -20, 1, 4),
+		Size = UDim2.fromOffset(460, 22),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextSize = 14,
+		RichText = true,
+		Text = '<font color="#F0CC80"><b>G</b></font> Fechar Grimório  ·  <font color="#F0CC80"><b>C</b></font> Atributos  ·  <font color="#F0CC80"><b>P</b></font> Menu',
+	}, true).Parent = panel
 end
 
 function Grimoire.Start()

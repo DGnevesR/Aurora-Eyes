@@ -19,19 +19,27 @@ end)
 
 local ORDER: { Instance } = {
 	UI:WaitForChild("HUD"),
+	UI:WaitForChild("Minimap"),
+	UI:WaitForChild("Nameplates"),
 	UI:WaitForChild("AttributesMenu"),
 	Controllers:WaitForChild("SpellState"),
 	UI:WaitForChild("Hotbar"),
 	UI:WaitForChild("Grimoire"),
 	UI:WaitForChild("InscriptionMenu"),
 	UI:WaitForChild("LoreReader"),
+	UI:WaitForChild("SettingsMenu"),
+	UI:WaitForChild("TravelMenu"),
+	UI:WaitForChild("BossBar"),
 	Controllers:WaitForChild("DamageNumbers"),
 	Controllers:WaitForChild("AmbienceController"),
+	Controllers:WaitForChild("VillageFX"),
 	Controllers:WaitForChild("CharacterAnimator"),
+	Controllers:WaitForChild("VFX"):WaitForChild("FloatingBook"),
 	Controllers:WaitForChild("CameraController"),
 	Controllers:WaitForChild("CombatController"),
 	Controllers:WaitForChild("SpellController"),
 	Controllers:WaitForChild("InputController"),
+	Controllers:WaitForChild("FlightController"),
 }
 
 for _, moduleScript in ORDER do

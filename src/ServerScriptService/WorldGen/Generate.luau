@@ -13,6 +13,7 @@ local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
 local RuneConfig = require(ReplicatedStorage.Configs.RuneConfig)
 local WorldConfig = require(ReplicatedStorage.Configs.WorldConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
+local IslandCollision = require(script.Parent.IslandCollision)
 local Landmarks = require(script.Parent.Landmarks)
 local Structures = require(script.Parent.Structures)
 local TerrainGen = require(script.Parent.TerrainGen)
@@ -20,28 +21,80 @@ local TerrainGen = require(script.Parent.TerrainGen)
 local Generate = {}
 
 local spot = Structures.spot
-local RACK = { "", "EspadaCurta", "Espadao", "Machado", "Adagas", "Arco", "Cajado", "Grimorio" }
+local RACK = { "", "EspadaCurta", "Espadao", "Machado", "Adagas", "Arco", "Cajado", "Grimorio", "KatanaDoOcaso", "AgulhaNoturna", "LuaDeFiligrana", "ChamaAlva", "EspinhaAbissal", "LotusCarmim" }
 
 function Generate.terrain(first: number, last: number): number
 	return TerrainGen.generate(first, last)
 end
 
--- Altura do chão (Terrain) em x,z
-local function groundAt(x: number, z: number): (number, Enum.Material?)
+local ISLAND = WorldConfig.Island
+
+local function islandModel(): Instance?
+	return workspace:FindFirstChild(ISLAND.ModelName)
+end
+
+local function startsWithAny(name: string, prefixes: { string }): boolean
+	for _, prefix in prefixes do
+		if string.sub(name, 1, #prefix) == prefix then
+			return true
+		end
+	end
+	return false
+end
+
+-- Primeira superfície vista de cima em x,z (ilha do Blender ou Terrain). Ignora árvores e pedras
+-- da ilha (sem colisão), mas NÃO ignora a água — quem chama decide.
+local function castDown(x: number, z: number): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { workspace.Terrain }
+	local list: { Instance } = { workspace.Terrain }
+	local island = islandModel()
+	if island then
+		table.insert(list, island)
+	end
+	params.FilterDescendantsInstances = list
 	params.IgnoreWater = true
-	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0), params)
+	params.RespectCanCollide = false
+	local origin = Vector3.new(x, ISLAND.RayTop, z)
+	local dir = Vector3.new(0, -ISLAND.RayDepth, 0)
+	local hit = workspace:Raycast(origin, dir, params)
+	-- pula árvores/pedras/raízes/vegetação (e o que não colide), mas para na água
+	local function skip(part: Instance): boolean
+		if not part:IsA("BasePart") or startsWithAny(part.Name, ISLAND.WaterPrefixes) then
+			return false
+		end
+		return not part.CanCollide
+			or part.Name == "Tronco"
+			or part.Name == "Pedra" -- formas de colisão de árvores e pedras (IslandCollision)
+			or startsWithAny(part.Name, ISLAND.GroundIgnorePrefixes)
+			or part:FindFirstAncestor("Ilha_Vegetacao") ~= nil
+	end
+	while hit and skip(hit.Instance) do
+		local remaining = hit.Position.Y - (ISLAND.RayTop - ISLAND.RayDepth)
+		if remaining <= 0 then
+			return nil
+		end
+		hit = workspace:Raycast(hit.Position - Vector3.new(0, 0.05, 0), Vector3.new(0, -remaining, 0), params)
+	end
+	return hit
+end
+
+-- Altura do chão em x,z (fora da ilha: TerrainGen, como antes)
+local function groundAt(x: number, z: number): (number, Enum.Material?)
+	local hit = castDown(x, z)
 	if hit then
 		return hit.Position.Y, hit.Material
 	end
 	return TerrainGen.column(x, z).h, nil
 end
 
+-- Água (Terrain ou rio da ilha) ou vazio (fora da ilha)
 local function waterAt(x: number, z: number): boolean
-	local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -800, 0))
-	return hit ~= nil and hit.Material == Enum.Material.Water
+	local hit = castDown(x, z)
+	if not hit then
+		return islandModel() ~= nil
+	end
+	return hit.Material == Enum.Material.Water or startsWithAny(hit.Instance.Name, ISLAND.WaterPrefixes)
 end
 
 -- CFrame no chão em (x, z), olhando para `look` (no plano)
@@ -111,14 +164,24 @@ local function buildRegion(map: Instance, r: WorldConfig.Region)
 		end
 	end
 
-	-- Altar de Meditação perto do centro, de frente para o centro
-	local altarP = center + Vector2.new(24, 30)
-	spot(folder, "Altar", ground(altarP.X, altarP.Y, center), { AltarName = "Altar de " .. r.Name })
+	-- Altar de Meditação e Santuários no "hub" da região (padrão: o centro), de frente para ele
+	local hub = center + (r.Hub or Vector2.zero)
+	local altarP = hub + Vector2.new(24, 30)
+	spot(folder, "Altar", ground(altarP.X, altarP.Y, hub), { AltarName = "Altar de " .. r.Name })
 
 	-- Santuário Elemental do elemento da região
 	if r.Element then
-		local sp = center + Vector2.new(-34, 26)
-		spot(folder, "Shrine", ground(sp.X, sp.Y, center), { ShrineName = "Santuário de " .. ElementConfig.Elements[r.Element].DisplayName, Element = r.Element })
+		local sp = hub + Vector2.new(-34, 26)
+		spot(folder, "Shrine", ground(sp.X, sp.Y, hub), { ShrineName = "Santuário de " .. ElementConfig.Elements[r.Element].DisplayName, Element = r.Element })
+	end
+	-- Santuários extras (a ilha tem menos regiões que elementos)
+	for i, element in r.ExtraElements or {} do
+		local a = math.rad(200 + i * 55)
+		local sp = hub + Vector2.new(math.cos(a), math.sin(a)) * 60
+		if waterAt(sp.X, sp.Y) then
+			sp = ringPoint(r, rng, 0.1, 0.3)
+		end
+		spot(folder, "Shrine", ground(sp.X, sp.Y, hub), { ShrineName = "Santuário de " .. ElementConfig.Elements[element].DisplayName, Element = element })
 	end
 
 	-- Masmorra / Biblioteca a meia distância, entrada voltada para o centro
@@ -176,10 +239,10 @@ local function buildRegion(map: Instance, r: WorldConfig.Region)
 	return folder
 end
 
--- Vale de Lúmen: nascimento + área de treino (boneco, suportes, Mesa, santuário de teste)
+-- Nascimento + área de treino (boneco, suportes, Mesa, santuário de teste)
 local function buildStart(map: Instance)
-	local vale = WorldConfig.region("ValeDeLumen") :: WorldConfig.Region
-	local c = vale.Center
+	-- praça de nascimento (WorldConfig.StartPoint) + pátio de treino ao norte
+	local c = WorldConfig.StartPoint
 	local folder = folderOf(map, "Inicio")
 	local spawnCf = ground(c.X, c.Y, c + Vector2.new(0, -50))
 	local spawnLoc = Instance.new("SpawnLocation")
@@ -217,6 +280,108 @@ local function buildStart(map: Instance)
 	end
 end
 
+-- Ilha Celeste: junta os modelos importados (Import 3D → Ilha_*.fbx) em workspace.IlhaCeleste,
+-- corrige escala/posição pela caixa que saiu do Blender (WorldConfig.Island.Pieces) e acerta
+-- âncora, colisão e transparência. Pode rodar de novo sem problema. Retorna um resumo.
+function Generate.island(): string
+	local island = islandModel()
+	if not island then
+		local model = Instance.new("Model")
+		model.Name = ISLAND.ModelName
+		model.Parent = workspace
+		island = model
+	end
+	local report = {}
+	for name, piece in ISLAND.Pieces do
+		local model = workspace:FindFirstChild(name) or (island :: Instance):FindFirstChild(name)
+		if not model or not model:IsA("Model") then
+			table.insert(report, `{name}: não encontrado (importe {name}.fbx)`)
+			continue
+		end
+		model.Parent = island
+		if not model:GetAttribute("YawFixed") then
+			local cf0 = model:GetBoundingBox()
+			local c = cf0.Position
+			model:PivotTo(CFrame.new(c) * CFrame.Angles(0, math.rad(ISLAND.ImportYaw), 0) * CFrame.new(-c) * model:GetPivot())
+			model:SetAttribute("YawFixed", true)
+		end
+		local _, size = model:GetBoundingBox()
+		local scale = piece.Size.X / math.max(size.X, 0.001)
+		if math.abs(scale - 1) > 0.01 then
+			model:ScaleTo(model:GetScale() * scale)
+		end
+		local cf, _ = model:GetBoundingBox()
+		model:PivotTo(model:GetPivot() + (piece.Center - cf.Position))
+		local count = 0
+		for _, part in model:GetDescendants() do
+			if part:IsA("BasePart") then
+				count += 1
+				part.Anchored = true
+				IslandCollision.visual(part) -- só visual: a colisão é Terrain + formas (IslandCollision)
+				part.CastShadow = not startsWithAny(model.Name, { "Ilha_Agua" })
+				local look = ISLAND.Materials[string.match(part.Name, "__(%w+)$") or ""]
+				if look then
+					part.Color = look.Color
+					part.Material = look.Material
+					part.Transparency = look.Transparency or 0
+				end
+				if part:IsA("MeshPart") then
+					part.DoubleSided = model.Name == "Ilha_Agua"
+				end
+			end
+		end
+		table.insert(report, `{name}: {count} peças, escala ×{string.format("%.3f", scale)}`)
+	end
+	workspace.FallenPartsDestroyHeight = ISLAND.FallenPartsDestroyHeight
+
+	-- Mar de nuvens embaixo da ilha (só visual)
+	local cfg = ISLAND.CloudSea
+	local old = workspace:FindFirstChild("MarDeNuvens")
+	if old then
+		old:Destroy()
+	end
+	local clouds = Instance.new("Folder")
+	clouds.Name = "MarDeNuvens"
+	local rng = Random.new(42)
+	-- cada nuvem é um cacho de "bolas" achatadas: uma grande no meio e menores em volta, mais altas
+	for i = 1, cfg.Count do
+		local s = rng:NextNumber(cfg.MinSize, cfg.MaxSize)
+		local center = Vector3.new(rng:NextNumber(-cfg.Spread, cfg.Spread), cfg.Height + rng:NextNumber(-cfg.HeightJitter, cfg.HeightJitter), rng:NextNumber(-cfg.Spread, cfg.Spread))
+		local yaw = rng:NextNumber(0, math.pi * 2)
+		for k = 1, cfg.Puffs do
+			local p = Instance.new("Part")
+			p.Name = `Nuvem{i}_{k}`
+			local f = if k == 1 then 1 else rng:NextNumber(0.45, 0.75)
+			local w = s * f
+			p.Size = Vector3.new(w, w * cfg.Flatten * (if k == 1 then 1 else 1.5), w * rng:NextNumber(0.6, 0.9))
+			local mesh = Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+			local off = if k == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-0.45, 0.45) * s, w * cfg.Flatten * 0.5, rng:NextNumber(-0.3, 0.3) * s)
+			p.CFrame = CFrame.new(center) * CFrame.Angles(0, yaw, 0) * CFrame.new(off)
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Material = Enum.Material.SmoothPlastic
+			p.Color = cfg.Color
+			p.Transparency = cfg.Transparency
+			p.Parent = clouds
+		end
+	end
+	clouds.Parent = workspace
+	table.insert(report, `MarDeNuvens: {cfg.Count} nuvens`)
+	return table.concat(report, "\n")
+end
+
+-- Visual da ilha (materiais, água dos rios, luz): ver WorldGen/IslandLook
+
+-- Apaga o Terrain antigo (mapa de 11 regiões). O place antigo continua no histórico do git.
+function Generate.clearOldTerrain()
+	workspace.Terrain:Clear()
+end
+
 function Generate.content(): Instance
 	local old = workspace:FindFirstChild("Map")
 	if old then
@@ -226,7 +391,9 @@ function Generate.content(): Instance
 	map.Name = "Map"
 	map.Parent = workspace
 	for _, r in WorldConfig.Regions do
-		buildRegion(map, r)
+		if not r.Reserved then
+			buildRegion(map, r)
+		end
 		task.wait()
 	end
 	buildStart(map)

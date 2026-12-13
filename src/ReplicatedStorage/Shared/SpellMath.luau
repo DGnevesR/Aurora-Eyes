@@ -95,6 +95,15 @@ function SpellMath.healFraction(support: SupportConfig.Support, attrs: { [string
 	return support.Value / 100 * (1 + faith * SupportConfig.FaithHealScaling)
 end
 
+-- Multiplicador da carga (0 = soltou na hora, 1 = carga cheia); 1 se a magia não carrega
+function SpellMath.chargeMult(spell: SpellConfig.Spell, fraction: number): number
+	local c = spell.Charge
+	if not c then
+		return 1
+	end
+	return c.MinMult + (c.MaxMult - c.MinMult) * math.clamp(fraction, 0, 1)
+end
+
 -- Desbloqueada? (as Starter já vêm abertas sem precisar estar no save)
 function SpellMath.isUnlocked(id: string, unlocked: { [string]: boolean }): boolean
 	local spell, support = SpellMath.find(id)

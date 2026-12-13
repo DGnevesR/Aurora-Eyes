@@ -1,101 +1,114 @@
 --!strict
--- GrimoireRow — uma linha do Grimório: nome, tier/rank exigido, números (mana, recarga, poder),
--- situação (bloqueada, rank insuficiente, na hotbar) e os botões para colocar num slot.
+-- GrimoireRow — cartão de uma magia no pergaminho do Grimório: ícone, nome, tier/rank/mana/recarga/
+-- poder, descrição, etiqueta da situação (equipada, bloqueada, rank insuficiente) e as teclas da hotbar.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
+local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local RuneConfig = require(ReplicatedStorage.Configs.RuneConfig)
+local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
-local Notifications = require(script.Parent.Notifications)
-local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
-local SpellState = require(script.Parent.Parent.Controllers.SpellState)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
-local Theme = require(script.Parent.Theme)
+local SpellState = require(script.Parent.Parent.Controllers.SpellState)
+local Notifications = require(script.Parent.Notifications)
+local Skin = require(script.Parent.Skin)
 
 local GrimoireRow = {}
+
+local CARD_H = 112
+local KEY = 28 -- lado do botão de tecla
+
+-- Tecla de um slot: combate 1..N, suporte logo depois; a 10ª tecla é o "0"
+local function keyOf(kind: string, i: number): string
+	local n = if kind == "Combat" then i else GameConfig.Hotbar.Combat + i
+	return tostring(n % 10)
+end
 
 local function fmt(n: number): string
 	return (string.format("%g", n):gsub("%.", ","))
 end
 
+local function tag(parent: Instance, text: string, color: Color3): TextLabel
+	local l = Skin.text({
+		Name = "Etiqueta",
+		Position = UDim2.fromOffset(96, CARD_H - 34),
+		Size = UDim2.fromOffset(280, 20),
+		FontFace = Skin.BodyBold,
+		TextSize = 13,
+		TextColor3 = color,
+		Text = `[{text}]`,
+	})
+	l.Parent = parent
+	return l
+end
+
 -- def = magia de combate ou de suporte; kind = "Combat"/"Support"
--- onAssign(kind, slot, id) é chamado ao clicar num botão de slot
-function GrimoireRow.build(parent: Instance, def: any, kind: string, order: number, onAssign: (string, number, string) -> ()): Frame
-	local row = Theme.panel({
-		Name = def.Id,
-		Size = UDim2.new(1, -8, 0, 64),
-		LayoutOrder = order,
-		BackgroundColor3 = Theme.Colors.PanelLight,
-	})
-	row.Parent = parent
-
-	local swatch = Instance.new("Frame")
-	swatch.Size = UDim2.fromOffset(18, 18)
-	swatch.Position = UDim2.fromOffset(12, 23)
-	swatch.Rotation = 45
-	swatch.BackgroundColor3 = def.Color
-	swatch.BorderSizePixel = 0
-	Theme.corner(swatch, 3)
-	swatch.Parent = row
-
-	local rank = ElementConfig.Ranks[def.MinRank]
-	local tierText = if kind == "Combat" then `T{def.Tier} · ` else "Suporte · "
-	Theme.label({
-		Position = UDim2.fromOffset(40, 6),
-		Size = UDim2.new(1, -220, 0, 20),
-		Font = Theme.FontBold,
-		TextSize = 15,
-		Text = def.Name,
-	}).Parent = row
-	Theme.label({
-		Position = UDim2.fromOffset(40, 26),
-		Size = UDim2.new(1, -220, 0, 16),
-		TextSize = 12,
-		RichText = true,
-		TextColor3 = Theme.Colors.TextDim,
-		Text = `{tierText}<font color="#{rank.Color:ToHex()}">{rank.Icon} {rank.Name}</font> · ` .. (if kind == "Combat"
-			then `Mana {SpellMath.combatMana(def)} · Recarga {fmt(SpellMath.cooldown(def))} s · Poder {SpellConfig.Tiers[def.Tier].Power}`
-			else `Mana {def.Mana} · Recarga {fmt(def.Cooldown)} s`),
-	}).Parent = row
-	Theme.label({
-		Position = UDim2.fromOffset(40, 43),
-		Size = UDim2.new(1, -220, 0, 16),
-		TextSize = 12,
-		TextColor3 = Theme.Colors.TextDim,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		Text = def.Description,
-	}).Parent = row
-
-	-- Situação + botões de slot à direita
-	local status = Theme.label({
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -10, 0, 6),
-		Size = UDim2.fromOffset(170, 18),
-		TextXAlignment = Enum.TextXAlignment.Right,
-		TextSize = 12,
-		Font = Theme.FontBold,
-	})
-	status.Parent = row
+-- onAssign(kind, slot, id) é chamado ao clicar num botão de tecla
+function GrimoireRow.build(parent: Instance, def: any, kind: string, order: number, onAssign: (string, number, string) -> ()): ImageLabel
+	local card = Skin.image("Cartao", { Name = def.Id, Size = UDim2.new(1, -12, 0, CARD_H), LayoutOrder = order }, 0.6)
+	card.Parent = parent
 
 	local unlocked = SpellState.isUnlocked(def.Id)
 	local usable = SpellState.usable(def.Id)
+
+	-- ícone num quadro escuro
+	local iconFrame = Instance.new("Frame")
+	iconFrame.Name = "Quadro"
+	iconFrame.Position = UDim2.fromOffset(14, 14)
+	iconFrame.Size = UDim2.fromOffset(72, 72)
+	iconFrame.BackgroundColor3 = Color3.fromRGB(30, 22, 16)
+	iconFrame.BorderSizePixel = 0
+	iconFrame.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Skin.Colors.GoldDim
+	stroke.Thickness = 2
+	stroke.Parent = iconFrame
+	local icon = Skin.icon("S_" .. def.Id, { Size = UDim2.fromScale(1, 1) })
+	icon.ImageTransparency = if unlocked then 0 else 0.55
+	icon.Parent = iconFrame
+
+	local rank = ElementConfig.Ranks[def.MinRank]
+	Skin.text({
+		Position = UDim2.fromOffset(96, 10),
+		Size = UDim2.new(1, -110, 0, 22),
+		FontFace = Skin.Title,
+		TextSize = 17,
+		Text = def.Name,
+	}).Parent = card
+	local stats = if kind == "Combat"
+		then `T{def.Tier} · {rank.Name} · Mana {SpellMath.combatMana(def)} · CD {fmt(SpellMath.cooldown(def))}s · Poder {SpellConfig.Tiers[def.Tier].Power}`
+		else `Suporte · {rank.Name} · Mana {def.Mana} · CD {fmt(def.Cooldown)}s`
+	Skin.text({
+		Position = UDim2.fromOffset(96, 32),
+		Size = UDim2.new(1, -110, 0, 16),
+		FontFace = Skin.BodyBold,
+		TextSize = 12,
+		TextColor3 = Skin.Colors.InkDim,
+		Text = stats,
+	}).Parent = card
+	Skin.text({
+		Position = UDim2.fromOffset(96, 50),
+		Size = UDim2.new(1, -110, 0, 26),
+		TextSize = 12,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		Text = def.Description,
+	}).Parent = card
+
 	local slotIndex = table.find(SpellState.hotbar(kind), def.Id)
 	if not unlocked then
-		row.BackgroundTransparency = 0.45
 		if (SpellState.inventory()["Runa_" .. def.Id] or 0) > 0 then
-			-- runa encontrada: inscreve aqui mesmo
-			status.Text = "Você tem a runa!"
-			status.TextColor3 = Theme.Colors.Good
-			local b = Theme.button({
+			tag(card, "Você tem a runa!", Skin.Colors.Good)
+			local b = Skin.button("Tecla", {
 				AnchorPoint = Vector2.new(1, 1),
-				Position = UDim2.new(1, -10, 1, -8),
-				Size = UDim2.fromOffset(110, 26),
-				Text = "Inscrever",
-				TextColor3 = Theme.Colors.Gold,
-			})
-			b.Parent = row
+				Position = UDim2.new(1, -14, 1, -12),
+				Size = UDim2.fromOffset(110, KEY),
+			}, 0.6)
+			b.Parent = card
+			Skin.text({ Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, FontFace = Skin.BodyBold, Text = "Inscrever" }, true).Parent = b
 			b.Activated:Connect(function()
 				local ok, msg = Remotes.func(Keys.Remotes.InscribeRune.Name):InvokeServer(def.Id)
 				if not ok and type(msg) == "string" then
@@ -103,44 +116,42 @@ function GrimoireRow.build(parent: Instance, def: any, kind: string, order: numb
 				end
 			end)
 		elseif not RuneConfig.recipe(def.Id) then
-			status.Text = "Runa: masmorras/bibliotecas"
-			status.TextColor3 = Theme.Colors.Bad
+			tag(card, "Bloqueado — Runa em masmorras/bibliotecas", Skin.Colors.Bad)
 		elseif SpellState.seen(def.Id) then
-			status.Text = "Runa vista: fabrique na Mesa"
-			status.TextColor3 = Theme.Colors.Gold
+			tag(card, "Bloqueado — Runa vista: fabrique na Mesa", Skin.Colors.Bad)
 		else
-			status.Text = "Runa desconhecida"
-			status.TextColor3 = Theme.Colors.Bad
+			tag(card, "Bloqueado — Requer Runa", Skin.Colors.Bad)
 		end
 	elseif not usable then
-		status.Text = `Precisa de {rank.Name}`
-		status.TextColor3 = Theme.Colors.Bad
+		tag(card, `Bloqueado — Requer {rank.Name}`, Skin.Colors.Bad)
 	elseif slotIndex then
-		status.Text = `Na hotbar (tecla {if kind == "Combat" then slotIndex else 4 + slotIndex})`
-		status.TextColor3 = Theme.Colors.Good
-	else
-		status.Text = "Colocar na tecla:"
-		status.TextColor3 = Theme.Colors.TextDim
+		tag(card, `Equipado — Hotbar {keyOf(kind, slotIndex)}`, Skin.Colors.Good)
 	end
 
 	if usable then
-		local count = if kind == "Combat" then 4 else 2
+		local count = if kind == "Combat" then GameConfig.Hotbar.Combat else GameConfig.Hotbar.Support
 		for i = 1, count do
-			local key = if kind == "Combat" then i else 4 + i
-			local b = Theme.button({
+			local active = slotIndex == i
+			local b = Skin.button(if active then "TeclaAtiva" else "Tecla", {
 				AnchorPoint = Vector2.new(1, 1),
-				Position = UDim2.new(1, -10 - (count - i) * 34, 1, -8),
-				Size = UDim2.fromOffset(30, 26),
-				Text = tostring(key),
-				TextColor3 = if slotIndex == i then Theme.Colors.Good else Theme.Colors.Gold,
-			})
-			b.Parent = row
+				Position = UDim2.new(1, -14 - (count - i) * (KEY + 3), 1, -12),
+				Size = UDim2.fromOffset(KEY, KEY),
+			}, 0.6)
+			b.Parent = card
+			Skin.text({
+				Size = UDim2.fromScale(1, 1),
+				TextXAlignment = Enum.TextXAlignment.Center,
+				FontFace = Skin.BodyBold,
+				TextSize = 14,
+				TextColor3 = if active then Color3.new(1, 1, 1) else Skin.Colors.Gold,
+				Text = keyOf(kind, i),
+			}, true).Parent = b
 			b.Activated:Connect(function()
 				onAssign(kind, i, def.Id)
 			end)
 		end
 	end
-	return row
+	return card
 end
 
 return GrimoireRow

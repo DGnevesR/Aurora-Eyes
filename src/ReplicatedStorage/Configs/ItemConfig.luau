@@ -22,6 +22,7 @@ export type ItemDef = {
 	MagicPower: number?, -- Cajado: bônus de poder mágico (usado na Fase 3)
 	ManaCostReduction: number?, -- Grimório: −custo de mana (Fase 3)
 	PlaceholderColor: Color3,
+	HeavyStyle: string?, -- clipe próprio do golpe pesado ("Iai" → HeavyIai, saque de katana)
 }
 
 ItemConfig.Items = {
@@ -32,6 +33,13 @@ ItemConfig.Items = {
 	Arco = { DisplayName = "Arco", Slot = "MainHand", WeaponType = "Bow", BaseDamage = 13, Rarity = "Comum", PlaceholderColor = Color3.fromRGB(130, 90, 55) },
 	Cajado = { DisplayName = "Cajado", Slot = "MainHand", WeaponType = "Staff", BaseDamage = 10, Rarity = "Comum", MagicPower = 0.1, PlaceholderColor = Color3.fromRGB(110, 80, 50) },
 	Grimorio = { DisplayName = "Grimório", Slot = "OffHand", Rarity = "Comum", ManaCostReduction = 0.1, PlaceholderColor = Color3.fromRGB(90, 40, 60) },
+	-- Armas novas (2026-12-13, modelos do Blender: blender/weapons.py; referências em docs/REFERENCIA_JOGABILIDADE.md)
+	KatanaDoOcaso = { DisplayName = "Katana do Ocaso", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 17, Rarity = "Raro", HeavyStyle = "Iai", PlaceholderColor = Color3.fromRGB(48, 46, 58) },
+	AgulhaNoturna = { DisplayName = "Agulha Noturna", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 18, Rarity = "Raro", HeavyStyle = "Iai", PlaceholderColor = Color3.fromRGB(22, 20, 30) },
+	LuaDeFiligrana = { DisplayName = "Lua de Filigrana", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 19, Rarity = "Epico", PlaceholderColor = Color3.fromRGB(255, 214, 232) },
+	ChamaAlva = { DisplayName = "Chama Alva", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 19, Rarity = "Epico", PlaceholderColor = Color3.fromRGB(240, 110, 190) },
+	EspinhaAbissal = { DisplayName = "Espinha Abissal", Slot = "MainHand", WeaponType = "Greatsword", BaseDamage = 27, Rarity = "Epico", PlaceholderColor = Color3.fromRGB(36, 40, 80) },
+	LotusCarmim = { DisplayName = "Lótus Carmim", Slot = "MainHand", WeaponType = "Greatsword", BaseDamage = 30, Rarity = "Lendario", PlaceholderColor = Color3.fromRGB(255, 140, 200) },
 } :: { [string]: ItemDef }
 
 -- Dano base sem arma (punhos)

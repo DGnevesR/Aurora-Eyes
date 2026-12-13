@@ -48,7 +48,10 @@ export type Region = {
 	Dungeon: string?, -- ChestId (RuneConfig.Chests)
 	Library: string?, -- LibraryId (RuneConfig.Libraries)
 	POIs: { POI },
-	Locked: boolean?, -- Cidadela: barreira até o Ato 5
+	Locked: boolean?, -- barreira até um ato da história
+	ExtraElements: { string }?, -- santuários de outros elementos nesta região
+	Reserved: boolean?, -- área reservada: o gerador não coloca nada
+	Hub: Vector2?, -- deslocamento (a partir do Center) onde ficam Altar e Santuários; padrão = Center
 }
 
 local M = Enum.Material
@@ -73,192 +76,142 @@ local function light(over: { [string]: any }): Light
 	return base :: any
 end
 
+-- Ilha Celeste: 7 regiões, seguindo a imagem de referência. A geometria (terreno, rios, pontes,
+-- construções, Yggdrasil) vem do Blender (pasta blender/ → assets/IlhaCeleste/*.fbx) e fica em
+-- workspace.IlhaCeleste; aqui só os dados de jogo de cada região.
+-- Coordenada = ((px - 480) * 4, (py - 390) * 4), com px/py na imagem de referência.
 WorldConfig.Regions = {
 	{
-		Id = "ValeDeLumen",
-		Name = "Vale de Lúmen",
+		Id = "TorreBiblioteca",
+		Name = "Torre do Saber",
 		Order = 1,
-		Center = Vector2.new(0, 620),
-		Radius = 270,
-		Element = "Natureza",
-		Terrain = { Base = 12, Amp = 7, Freq = 1 / 140, Surface = M.Grass, Sub = M.Ground },
-		Light = light({ AtmoColor = rgb(200, 205, 225), Density = 0.32, Haze = 1.6, Tint = rgb(235, 238, 255), Saturation = -0.15 }),
+		Center = Vector2.new(-1220, -20),
+		Radius = 420,
+		Element = "Arcano",
+		Terrain = { Base = 6, Amp = 8, Freq = 1 / 200, Surface = M.Grass, Sub = M.Ground },
+		Light = light({ AtmoColor = rgb(200, 205, 225), Density = 0.3, Haze = 1.4, Tint = rgb(240, 240, 255), Saturation = -0.05 }),
+		Library = "Sussurros",
+		Dungeon = "EsgotosDoPorto",
+		Hub = Vector2.new(200, -160), -- praça de nascimento
+		POIs = {
+			{ Name = "Torre do Arquimago", Offset = Vector2.new(-140, -340) },
+			{ Name = "Biblioteca Antiga", Offset = Vector2.new(-100, -132) },
+			{ Name = "Vila da Torre", Offset = Vector2.new(108, 60) },
+		},
+	},
+	{
+		Id = "RuinasAncestrais",
+		Name = "Ruínas Ancestrais",
+		Order = 2,
+		Center = Vector2.new(-380, 440),
+		Radius = 400,
+		Element = "Sagrado",
+		ExtraElements = { "Vazio" },
+		Terrain = { Base = 6, Amp = 14, Freq = 1 / 150, Surface = M.Grass, Sub = M.Ground },
+		Light = light({ Ambient = rgb(80, 80, 95), OutdoorAmbient = rgb(140, 145, 160), AtmoColor = rgb(200, 210, 225), Density = 0.36, Haze = 1.9, Tint = rgb(240, 245, 255) }),
+		Library = "Catedral",
 		Dungeon = "CriptaLumiar",
 		POIs = {
-			{ Name = "Vila Lumiar em Ruínas", Offset = Vector2.new(-60, 40), Landmark = "Ruins" },
-			{ Name = "Torre do Vigia", Offset = Vector2.new(150, -90), Landmark = "Tower" },
-			{ Name = "Campos de Flores Prateadas", Offset = Vector2.new(-120, -110), Landmark = "Flowers" },
+			{ Name = "Ruínas Ancestrais", Offset = Vector2.new(0, 0) },
+			{ Name = "Arco Ancestral", Offset = Vector2.new(-10, 70) },
 		},
 	},
 	{
-		Id = "BosqueDosSussurros",
-		Name = "Bosque dos Sussurros",
-		Order = 2,
-		Center = Vector2.new(-540, 430),
-		Radius = 270,
-		Element = "Vento",
-		Terrain = { Base = 18, Amp = 12, Freq = 1 / 110, Surface = M.LeafyGrass, Sub = M.Ground },
-		Light = light({ Ambient = rgb(50, 70, 55), OutdoorAmbient = rgb(90, 120, 95), AtmoColor = rgb(170, 200, 170), Density = 0.42, Haze = 2.2, Tint = rgb(225, 245, 225) }),
-		Library = "Sussurros",
-		POIs = {
-			{ Name = "Clareira do Eco", Offset = Vector2.new(80, 90), Landmark = "Stones" },
-			{ Name = "Árvore Anciã", Offset = Vector2.new(-90, -60), Landmark = "BigTree" },
-		},
-	},
-	{
-		Id = "PortoLanterna",
-		Name = "Porto Lanterna",
+		Id = "VilasRuina",
+		Name = "Vilas do Rio",
 		Order = 3,
-		Center = Vector2.new(-960, 20),
-		Radius = 250,
-		Element = "Gelo",
-		Terrain = { Base = 6, Amp = 2, Freq = 1 / 160, Surface = M.Grass, Sub = M.Ground, Feature = "Coast", SeaDir = Vector2.new(-1, 0.2) },
-		Light = light({ AtmoColor = rgb(215, 205, 180), AtmoDecay = rgb(140, 120, 95), Density = 0.28, Haze = 1.2, Tint = rgb(255, 245, 230), Saturation = 0.05 }),
-		Dungeon = "EsgotosDoPorto",
-		POIs = {
-			{ Name = "Guilda dos Errantes", Offset = Vector2.new(30, -20), Landmark = "Town" },
-			{ Name = "Cais das Lanternas", Offset = Vector2.new(-150, 40), Landmark = "Docks" },
-		},
-	},
-	{
-		Id = "PlaniciesDeCinza",
-		Name = "Planícies de Cinza",
-		Order = 4,
-		Center = Vector2.new(480, 380),
-		Radius = 290,
+		Center = Vector2.new(660, 120),
+		Radius = 440,
 		Element = "Fogo",
-		Terrain = { Base = 14, Amp = 8, Freq = 1 / 120, Surface = M.Basalt, Sub = M.Rock, Feature = "Volcano" },
-		Light = light({ Ambient = rgb(90, 60, 50), OutdoorAmbient = rgb(150, 110, 90), AtmoColor = rgb(170, 130, 110), AtmoDecay = rgb(120, 60, 40), Density = 0.45, Haze = 2.5, Tint = rgb(255, 225, 205), Saturation = -0.1 }),
-		Dungeon = "CoracaoDoVulcao",
-		POIs = {
-			{ Name = "Cratera Adormecida", Offset = Vector2.new(90, -80), Landmark = "Crater" },
-			{ Name = "Vila Queimada", Offset = Vector2.new(-110, 90), Landmark = "Ruins" },
-		},
-	},
-	{
-		Id = "PicosDeGeada",
-		Name = "Picos de Geada",
-		Order = 5,
-		Center = Vector2.new(860, -140),
-		Radius = 310,
-		Element = "Gelo",
-		Terrain = { Base = 40, Amp = 70, Freq = 1 / 90, Surface = M.Snow, Sub = M.Rock, Feature = "Mountains" },
-		Light = light({ Ambient = rgb(80, 90, 110), OutdoorAmbient = rgb(150, 165, 190), AtmoColor = rgb(225, 235, 255), AtmoDecay = rgb(150, 170, 200), Density = 0.4, Haze = 1.8, Glare = 0.3, Tint = rgb(235, 245, 255) }),
-		Library = "Mosteiro",
-		POIs = {
-			{ Name = "Mosteiro de Gelo", Offset = Vector2.new(0, 0), Landmark = "Monastery" },
-			{ Name = "Passo do Lobo Branco", Offset = Vector2.new(-160, 120), Landmark = "Stones" },
-		},
-	},
-	{
-		Id = "CostaDasTempestades",
-		Name = "Costa das Tempestades",
-		Order = 6,
-		Center = Vector2.new(-980, -560),
-		Radius = 260,
-		Element = "Raio",
-		Terrain = { Base = 28, Amp = 10, Freq = 1 / 100, Surface = M.Grass, Sub = M.Rock, Feature = "Cliffs", SeaDir = Vector2.new(-0.8, -0.6) },
-		Light = light({ Ambient = rgb(55, 60, 75), OutdoorAmbient = rgb(90, 95, 115), AtmoColor = rgb(120, 130, 150), AtmoDecay = rgb(70, 75, 95), Density = 0.5, Haze = 2.8, Tint = rgb(210, 220, 240), Saturation = -0.3, Contrast = 0.12 }),
-		Dungeon = "GrutaDoTrovao",
-		POIs = {
-			{ Name = "Farol Partido", Offset = Vector2.new(-120, -90), Landmark = "Tower" },
-			{ Name = "Penhasco dos Raios", Offset = Vector2.new(90, 60), Landmark = "Stones" },
-		},
-	},
-	{
-		Id = "VelMorra",
-		Name = "Vel'Morra",
-		Order = 7,
-		Center = Vector2.new(-420, -330),
-		Radius = 230,
-		Element = "Arcano",
-		Terrain = { Base = 10, Amp = 4, Freq = 1 / 130, Surface = M.Slate, Sub = M.Mud },
-		Light = light({ Ambient = rgb(70, 50, 80), OutdoorAmbient = rgb(110, 90, 120), AtmoColor = rgb(170, 140, 180), AtmoDecay = rgb(110, 70, 120), Density = 0.42, Haze = 2, Tint = rgb(245, 225, 255), Saturation = 0.1 }),
+		Terrain = { Base = 6, Amp = 11, Freq = 1 / 170, Surface = M.Grass, Sub = M.Ground },
+		Light = light({ AtmoColor = rgb(215, 205, 180), AtmoDecay = rgb(140, 120, 95), Density = 0.28, Haze = 1.2, Tint = rgb(255, 245, 230), Saturation = 0.05 }),
 		Dungeon = "CatacumbasDeVelMorra",
 		POIs = {
-			{ Name = "Mercado das Lanternas", Offset = Vector2.new(0, 0), Landmark = "Town" },
-			{ Name = "Casa de Leilões", Offset = Vector2.new(70, -70), Landmark = "Hall" },
+			{ Name = "Vila do Rio", Offset = Vector2.new(-188, -88) },
+			{ Name = "Vila das Pedras", Offset = Vector2.new(112, 152) },
+			{ Name = "Construção em Ruínas", Offset = Vector2.new(372, 80) },
 		},
 	},
 	{
-		Id = "DesertoEstelar",
-		Name = "Deserto Estelar",
-		Order = 8,
-		Center = Vector2.new(260, -380),
-		Radius = 330,
-		Element = "Estelar",
-		Terrain = { Base = 10, Amp = 14, Freq = 1 / 150, Surface = M.Sand, Sub = M.Sandstone, Feature = "Dunes" },
-		Light = light({ Ambient = rgb(100, 85, 70), OutdoorAmbient = rgb(170, 150, 120), AtmoColor = rgb(240, 215, 180), AtmoDecay = rgb(180, 130, 90), Density = 0.3, Haze = 1.5, Glare = 0.6, Tint = rgb(255, 240, 220), Saturation = 0.05 }),
+		Id = "PostoGuilda",
+		Name = "Montes da Guilda",
+		Order = 4,
+		Center = Vector2.new(-720, -700),
+		Radius = 440,
+		Element = "Gelo",
+		ExtraElements = { "Vento" },
+		Terrain = { Base = 80, Amp = 380, Freq = 1 / 210, Surface = M.Rock, Sub = M.Rock, Feature = "Mountains" },
+		Light = light({ Ambient = rgb(80, 90, 110), OutdoorAmbient = rgb(150, 165, 190), AtmoColor = rgb(225, 235, 255), AtmoDecay = rgb(150, 170, 200), Density = 0.36, Haze = 1.6, Glare = 0.3, Tint = rgb(235, 245, 255) }),
+		Library = "Mosteiro",
+		Dungeon = "CoracaoDoVulcao",
+		Hub = Vector2.new(38, 292), -- ao sul do posto da guilda (o centro é o pico)
+		POIs = {
+			{ Name = "Posto Avançado da Guilda", Offset = Vector2.new(48, 172) },
+			{ Name = "Pico da Guilda", Offset = Vector2.new(0, 0) },
+		},
+	},
+	{
+		Id = "MontanhaCachoeira",
+		Name = "Monte da Cachoeira",
+		Order = 5,
+		Center = Vector2.new(1340, -240),
+		Radius = 290,
+		Element = "Raio",
+		Terrain = { Base = 140, Amp = 430, Freq = 1 / 200, Surface = M.Rock, Sub = M.Rock, Feature = "Mountains" },
+		Light = light({ Ambient = rgb(55, 60, 75), OutdoorAmbient = rgb(90, 95, 115), AtmoColor = rgb(150, 160, 180), AtmoDecay = rgb(70, 75, 95), Density = 0.45, Haze = 2.4, Tint = rgb(215, 225, 240), Saturation = -0.2, Contrast = 0.1 }),
+		Dungeon = "GrutaDoTrovao",
+		Hub = Vector2.new(-100, 160), -- pé da montanha, perto da ponte
+		POIs = {
+			{ Name = "Cachoeira da Montanha", Offset = Vector2.new(-12, -120) },
+		},
+	},
+	{
+		Id = "Yggdrasil",
+		Name = "Yggdrasil",
+		Order = 6,
+		Center = Vector2.new(660, -620),
+		Radius = 340,
+		Element = "Natureza",
+		ExtraElements = { "Estelar" },
+		Terrain = { Base = 34, Amp = 6, Freq = 1 / 120, Surface = M.LeafyGrass, Sub = M.Ground },
+		Light = light({ Ambient = rgb(55, 75, 55), OutdoorAmbient = rgb(100, 130, 100), AtmoColor = rgb(180, 215, 175), Density = 0.4, Haze = 2, Tint = rgb(230, 250, 225), Saturation = 0.08 }),
 		Library = "Observatorio",
-		POIs = {
-			{ Name = "Observatório Antigo", Offset = Vector2.new(0, 0), Landmark = "Observatory" },
-			{ Name = "Cemitério de Estrelas", Offset = Vector2.new(-150, 110), Landmark = "Stones" },
-		},
-	},
-	{
-		Id = "FendaDoVazio",
-		Name = "Fenda do Vazio",
-		Order = 9,
-		Center = Vector2.new(560, -820),
-		Radius = 270,
-		Element = "Vazio",
-		Terrain = { Base = 18, Amp = 6, Freq = 1 / 100, Surface = M.Basalt, Sub = M.Slate, Feature = "Chasms" },
-		Light = light({ Ambient = rgb(50, 30, 70), OutdoorAmbient = rgb(80, 60, 110), AtmoColor = rgb(110, 80, 150), AtmoDecay = rgb(60, 20, 100), Density = 0.5, Haze = 2.6, Tint = rgb(225, 205, 255), Saturation = -0.2, Contrast = 0.15 }),
 		Dungeon = "FendaProfunda",
+		Hub = Vector2.new(60, 230), -- ao sul do tronco
 		POIs = {
-			{ Name = "Borda do Véu", Offset = Vector2.new(-80, 60), Landmark = "Crystals" },
-			{ Name = "Ponte Quebrada", Offset = Vector2.new(110, -40), Landmark = "Ruins" },
+			{ Name = "Yggdrasil", Offset = Vector2.new(0, -12) },
+			{ Name = "Pedras Rúnicas", Offset = Vector2.new(300, 0) },
 		},
 	},
 	{
-		Id = "CatedralAfundada",
-		Name = "Catedral Afundada",
-		Order = 10,
-		Center = Vector2.new(-300, -880),
-		Radius = 250,
-		Element = "Sagrado",
-		Terrain = { Base = 10, Amp = 5, Freq = 1 / 120, Surface = M.Grass, Sub = M.Mud, Feature = "Lake" },
-		Light = light({ Ambient = rgb(80, 85, 95), OutdoorAmbient = rgb(140, 150, 165), AtmoColor = rgb(200, 215, 225), AtmoDecay = rgb(120, 150, 170), Density = 0.38, Haze = 2, Glare = 0.2, Tint = rgb(240, 250, 255) }),
-		Library = "Catedral",
-		POIs = {
-			{ Name = "Nave Submersa", Offset = Vector2.new(0, 0), Landmark = "Cathedral" },
-			{ Name = "Margem dos Peregrinos", Offset = Vector2.new(140, 110), Landmark = "Stones" },
-		},
-	},
-	{
-		Id = "CidadelaDeVesper",
-		Name = "Cidadela de Vesper",
-		Order = 11,
-		Center = Vector2.new(120, -1280),
-		Radius = 270,
+		Id = "Centro",
+		Name = "Planície Central",
+		Order = 7,
+		Center = Vector2.new(20, -240),
+		Radius = 340,
 		Element = nil,
-		Terrain = { Base = 34, Amp = 3, Freq = 1 / 160, Surface = M.Pavement, Sub = M.Rock, Feature = "Plateau" },
-		Light = light({ Ambient = rgb(70, 60, 60), OutdoorAmbient = rgb(120, 105, 105), AtmoColor = rgb(160, 140, 140), AtmoDecay = rgb(90, 50, 60), Density = 0.45, Haze = 2.2, Tint = rgb(255, 230, 230), Saturation = -0.25, Contrast = 0.15 }),
-		Dungeon = "CofreDoRei",
-		Locked = true,
-		POIs = {
-			{ Name = "Portões de Vesper", Offset = Vector2.new(0, 200), Landmark = "Gate" },
-			{ Name = "Torre do Colecionador", Offset = Vector2.new(0, -40), Landmark = "Tower" },
-		},
+		Terrain = { Base = 0, Amp = 0, Freq = 1 / 200, Surface = M.Grass, Sub = M.Ground },
+		Light = light({ AtmoColor = rgb(210, 210, 225), Density = 0.28, Haze = 1.2, Tint = rgb(250, 248, 255) }),
+		Reserved = true, -- terreno plano reservado: nada é gerado aqui por enquanto
+		POIs = {},
 	},
 } :: { Region }
 
--- Estradas (pares de Ids)
+-- Região onde o jogador nasce e o ponto da praça de nascimento (com o pátio de treino ao norte)
+WorldConfig.StartRegion = "TorreBiblioteca"
+WorldConfig.StartPoint = Vector2.new(-1020, -180)
+
+-- Estradas (pares de Ids) — no mapa novo elas já vêm desenhadas no terreno do Blender
 WorldConfig.Roads = {
-	{ "ValeDeLumen", "BosqueDosSussurros" },
-	{ "ValeDeLumen", "PlaniciesDeCinza" },
-	{ "BosqueDosSussurros", "PortoLanterna" },
-	{ "BosqueDosSussurros", "VelMorra" },
-	{ "PortoLanterna", "CostaDasTempestades" },
-	{ "VelMorra", "CostaDasTempestades" },
-	{ "VelMorra", "DesertoEstelar" },
-	{ "VelMorra", "CatedralAfundada" },
-	{ "PlaniciesDeCinza", "PicosDeGeada" },
-	{ "PlaniciesDeCinza", "DesertoEstelar" },
-	{ "DesertoEstelar", "FendaDoVazio" },
-	{ "PicosDeGeada", "FendaDoVazio" },
-	{ "CatedralAfundada", "CidadelaDeVesper" },
-	{ "FendaDoVazio", "CidadelaDeVesper" },
+	{ "TorreBiblioteca", "PostoGuilda" },
+	{ "TorreBiblioteca", "RuinasAncestrais" },
+	{ "PostoGuilda", "Centro" },
+	{ "Centro", "Yggdrasil" },
+	{ "Centro", "VilasRuina" },
+	{ "Centro", "RuinasAncestrais" },
+	{ "RuinasAncestrais", "VilasRuina" },
+	{ "Yggdrasil", "VilasRuina" },
+	{ "VilasRuina", "MontanhaCachoeira" },
 }
 WorldConfig.RoadWidth = 9
 
@@ -297,6 +250,121 @@ WorldConfig.Terrain = {
 	Seed = 7,
 }
 
+-- Ilha Celeste (malhas importadas do Blender)
+WorldConfig.Island = {
+	ModelName = "IlhaCeleste", -- workspace.IlhaCeleste: onde ficam as peças importadas
+	RayTop = 1200, -- altura de onde o gerador lança o raio para achar o chão
+	RayDepth = 2400,
+	WaterPrefixes = { "Rio_", "Cachoeira" }, -- peças de água (sem colisão; o gerador não põe nada nelas)
+	-- Colisão (WorldGen/IslandCollision.build(), no Studio, depois salvar): as malhas são só visuais.
+	-- O chão é Terrain logo abaixo da malha; cada tronco/pedra/parede/ponte ganha uma forma invisível.
+	Collision = {
+		SinkBelowMesh = 0.35, -- studs: o Terrain fica este tanto abaixo da malha (escondido por ela)
+		GroundThickness = 12, -- studs: espessura do chão de Terrain
+		-- O Roblox desenha a superfície do Terrain ~meio voxel acima da ocupação escrita (medido no
+		-- Studio: +2 studs em média, igual em qualquer altura). Compensado ao escrever.
+		VoxelBias = 2,
+		SnapGap = 1, -- studs: objeto do mapa mais alto que isso acima do chão desce (IslandCollision.snapMap)
+	},
+	-- Rede de segurança: quem cair abaixo disto volta ao último chão firme (sem morrer)
+	FallRescue = {
+		BelowY = -120, -- o topo mais baixo da ilha é ~-16 (leito de rio)
+		SafeSampleSeconds = 0.5, -- de quanto em quanto tempo guarda a posição no chão
+		Penalty = 0, -- dano ao ser resgatado (0 = nenhum)
+	},
+	-- O gerador procura o chão "atravessando" estas peças (árvores, pedras, copa) e o modelo de vegetação
+	GroundIgnorePrefixes = { "Arvores", "Pedras", "Juncos", "RaizesPenduradas", "Yggdrasil_Copa" },
+	FallenPartsDestroyHeight = -600, -- quem cai da ilha some aqui e renasce
+	-- O Import 3D gira o FBX 180° no eixo Y; o gerador desfaz isso.
+	ImportYaw = 180,
+	-- Cada MeshPart se chama "<objeto>__<Material do Blender>": cor, material e transparência.
+	-- Materiais PBR do Roblox (2022): têm textura, relevo e brilho próprios; a cor tinge a textura.
+	Materials = {
+		Grama = { Color = Color3.fromRGB(86, 128, 56), Material = Enum.Material.Grass },
+		GramaClara = { Color = Color3.fromRGB(116, 152, 70), Material = Enum.Material.LeafyGrass },
+		GramaSeca = { Color = Color3.fromRGB(150, 140, 84), Material = Enum.Material.Grass },
+		Rocha = { Color = Color3.fromRGB(128, 122, 114), Material = Enum.Material.Rock },
+		RochaEscura = { Color = Color3.fromRGB(82, 78, 76), Material = Enum.Material.Basalt },
+		Penhasco = { Color = Color3.fromRGB(104, 92, 80), Material = Enum.Material.Rock },
+		Terra = { Color = Color3.fromRGB(140, 110, 78), Material = Enum.Material.Ground },
+		Areia = { Color = Color3.fromRGB(196, 178, 132), Material = Enum.Material.Sand },
+		-- a água dos rios é Terrain (dá para nadar); a malha fica invisível (só marca onde o rio passa)
+		Agua = { Color = Color3.fromRGB(60, 130, 150), Material = Enum.Material.Glass, Transparency = 1 },
+		Cachoeira = { Color = Color3.fromRGB(210, 236, 248), Material = Enum.Material.Glass, Transparency = 0.15 },
+		Espuma = { Color = Color3.fromRGB(236, 246, 250), Material = Enum.Material.Snow, Transparency = 0.1 },
+		Pedra = { Color = Color3.fromRGB(150, 146, 138), Material = Enum.Material.Cobblestone },
+		PedraVelha = { Color = Color3.fromRGB(112, 122, 104), Material = Enum.Material.Cobblestone },
+		Madeira = { Color = Color3.fromRGB(118, 82, 52), Material = Enum.Material.WoodPlanks },
+		Telhado = { Color = Color3.fromRGB(156, 70, 50), Material = Enum.Material.ClayRoofTiles },
+		TelhadoAzul = { Color = Color3.fromRGB(66, 88, 124), Material = Enum.Material.RoofShingles },
+		Parede = { Color = Color3.fromRGB(220, 204, 174), Material = Enum.Material.Plaster },
+		Folha = { Color = Color3.fromRGB(66, 118, 50), Material = Enum.Material.LeafyGrass },
+		FolhaDourada = { Color = Color3.fromRGB(200, 166, 72), Material = Enum.Material.LeafyGrass },
+		Folhagem = { Color = Color3.fromRGB(88, 146, 64), Material = Enum.Material.LeafyGrass },
+		Junco = { Color = Color3.fromRGB(112, 140, 62), Material = Enum.Material.Grass },
+		Casca = { Color = Color3.fromRGB(92, 66, 44), Material = Enum.Material.Wood },
+		Luz = { Color = Color3.fromRGB(255, 214, 120), Material = Enum.Material.Neon },
+		-- flora (blender/flora.py)
+		Musgo = { Color = Color3.fromRGB(100, 134, 50), Material = Enum.Material.Grass },
+		FolhaEscura = { Color = Color3.fromRGB(40, 88, 58), Material = Enum.Material.LeafyGrass },
+		FlorRosa = { Color = Color3.fromRGB(236, 152, 188), Material = Enum.Material.LeafyGrass },
+		FolhaSalgueiro = { Color = Color3.fromRGB(146, 174, 78), Material = Enum.Material.LeafyGrass },
+		CascaClara = { Color = Color3.fromRGB(226, 222, 210), Material = Enum.Material.Wood },
+		FolhaOuro = { Color = Color3.fromRGB(232, 182, 58), Material = Enum.Material.LeafyGrass },
+		Cristal = { Color = Color3.fromRGB(110, 196, 255), Material = Enum.Material.Neon, Transparency = 0.1 },
+		CristalAmbar = { Color = Color3.fromRGB(255, 170, 56), Material = Enum.Material.Neon, Transparency = 0.1 },
+		Galho = { Color = Color3.fromRGB(92, 66, 44), Material = Enum.Material.Wood },
+	},
+	-- Água dos rios em Terrain (Generate.water(); faixas em WorldGen/RiverWater, gerado no Blender)
+	Water = {
+		Depth = 14, -- studs de água abaixo da superfície (o leito do rio fica a ~10)
+		Color = Color3.fromRGB(38, 104, 118),
+		Transparency = 0.45,
+		Reflectance = 0.55,
+		WaveSize = 0.12,
+		WaveSpeed = 10,
+		Mist = true, -- névoa branca subindo da espuma das cachoeiras
+	},
+	-- Iluminação base (Generate.lighting(); o AmbienceController ainda troca cor/névoa por região)
+	Lighting = {
+		Technology = Enum.Technology.Future,
+		Brightness = 2.6,
+		ShadowSoftness = 0.25,
+		EnvironmentDiffuseScale = 1,
+		EnvironmentSpecularScale = 1,
+		ExposureCompensation = 0.1,
+		Bloom = { Intensity = 0.5, Size = 28, Threshold = 1.5 },
+		SunRays = { Intensity = 0.07, Spread = 0.75 },
+		DepthOfField = { FarIntensity = 0.12, FocusDistance = 220, InFocusRadius = 180, NearIntensity = 0 },
+	},
+	-- Mar de nuvens bem abaixo da ilha (visual)
+	CloudSea = {
+		Count = 70,
+		Puffs = 5, -- bolas por nuvem
+		Spread = 4200, -- studs para cada lado do centro
+		Height = -1500,
+		Flatten = 0.32, -- altura / largura de cada bola
+		HeightJitter = 90,
+		MinSize = 600,
+		MaxSize = 1300,
+		Color = Color3.fromRGB(245, 246, 252),
+		Transparency = 0.25,
+	},
+	-- Caixa (centro e tamanho, em studs) de cada FBX como saiu do Blender. Generate.island() usa isto
+	-- para corrigir a escala e a posição que o importador do Studio der a cada modelo.
+	Pieces = {
+		Ilha_Agua = { Center = Vector3.new(250.2, -180.1, 75.6), Size = Vector3.new(2852.4, 770.3, 1593.8) },
+		Ilha_Caminhos = { Center = Vector3.new(96.0, 193.3, -74.9), Size = Vector3.new(2368.1, 391.4, 1056.9) },
+		Ilha_Construcoes = { Center = Vector3.new(-259.9, 236.7, -97.5), Size = Vector3.new(2324.8, 480.2, 996.0) },
+		Ilha_Pontes = { Center = Vector3.new(149.6, 60.8, -60.9), Size = Vector3.new(2174.5, 141.7, 901.2) },
+		Ilha_Ruinas = { Center = Vector3.new(304.5, 43.9, 351.9), Size = Vector3.new(1626.5, 100.8, 416.1) },
+		Ilha_Subsolo = { Center = Vector3.new(12.0, -530.4, 84.0), Size = Vector3.new(3264.0, 1695.9, 2328.0) },
+		Ilha_Terreno = { Center = Vector3.new(12.0, 231.2, 84.0), Size = Vector3.new(3264.0, 493.6, 2328.0) },
+		Ilha_Vegetacao = { Center = Vector3.new(28.7, 229.8, -52.3), Size = Vector3.new(3125.4, 480.5, 1931.7) },
+		Ilha_Yggdrasil = { Center = Vector3.new(34.4, 188.4, 76.0), Size = Vector3.new(3275.8, 1340.1, 2414.1) },
+	} :: { [string]: { Center: Vector3, Size: Vector3 } },
+}
+
 ---------------------------------------------------------------------------
 -- Dia, noite e Lua de Sangue
 ---------------------------------------------------------------------------
@@ -330,6 +398,10 @@ WorldConfig.POI = {
 WorldConfig.Ambience = {
 	BlendSpeed = 1.2, -- quão rápido a luz troca ao cruzar a fronteira (por segundo)
 	BannerSeconds = 3,
+	-- Fase 6 da jogabilidade: clima mais marcado por região. Afasta tint/saturação/névoa do neutro
+	-- por este fator (1 = como está em Regions[].Light).
+	Strength = 1.7,
+	MaxDensity = 0.5, -- teto da névoa depois do reforço (acima disso some o horizonte)
 }
 WorldConfig.EnemySpawnsPerRegion = 6
 WorldConfig.BloodRuneSpotsPerRegion = 2

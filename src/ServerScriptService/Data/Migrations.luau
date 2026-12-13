@@ -8,9 +8,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 
 local steps: { [number]: (data: any) -> () } = {
-	-- [1] = function(data) -- v1 → v2
-	--     data.NovoCampo = data.CampoAntigo; data.CampoAntigo = nil
-	-- end,
+	-- v1 → v2: hotbar de combate passa de 4 para GameConfig.Hotbar.Combat slots (os novos vazios)
+	[1] = function(data)
+		local bar = data.Hotbar
+		if type(bar) == "table" and type(bar.Combat) == "table" then
+			for i = #bar.Combat + 1, GameConfig.Hotbar.Combat do
+				bar.Combat[i] = ""
+			end
+		end
+	end,
 }
 
 local Migrations = {}

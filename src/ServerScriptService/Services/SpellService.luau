@@ -7,8 +7,11 @@
 -- (a Provação que sobe o rank fica em TrialService).
 --
 -- Replicação (atributos do Player): Spells, HotbarCombat, HotbarSupport, Rank_<Elem>, Mastery_<Elem>.
--- Efeitos para todos (SpellFx): "Cast" (id, de, até), "Staff" (de, até), "Support" (id), "Fail" (motivo,
--- só para quem lançou), "RankUp" (elemento, rank).
+-- Efeitos para todos (SpellFx): "Cast" (id, de, até, multCarga), "Charge" (id: começou a carregar),
+-- "Staff" (de, até), "Support" (id), "Fail" (motivo, só para quem lançou), "Fizzle" (id), "RankUp".
+--
+-- Carga: o cliente manda "ChargeStart" ao apertar e "Combat" ao soltar; o TEMPO da carga é medido
+-- aqui (o cliente não diz quanto carregou). Formas (Self/Beam/Dash) ficam em SpellAim + SpellResolver.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,6 +25,7 @@ local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local CombatService = require(ServerScriptService.Services.CombatService)
 local DataService = require(ServerScriptService.Services.DataService)
 local Net = require(ServerScriptService.Services.Net)
+local SpellAim = require(ServerScriptService.Services.SpellAim)
 local SpellResolver = require(ServerScriptService.Services.SpellResolver)
 local StatsService = require(ServerScriptService.Services.StatsService)
 local SupportEffects = require(ServerScriptService.Services.SupportEffects)
@@ -30,7 +34,7 @@ local A = Keys.Attr
 local SpellService = {}
 
 local cooldowns: { [Player]: { [string]: number } } = {}
-local MAX_AIM_DISTANCE = 2000
+local charges: { [Player]: { slot: number, t: number } } = {}
 
 local function fail(player: Player, reason: string, kind: string?, slot: number?)
 	Net.fire(Keys.Remotes.SpellFx.Name, player, player, "Fail", reason, kind, slot)
@@ -75,39 +79,15 @@ local function publish(player: Player)
 	end
 end
 
--- De onde a magia sai: ponta do cajado (Attachment "Tip"), senão a mão direita
-local function castOrigin(character: Model): Vector3?
-	local equipped = character:FindFirstChild("EquippedItems")
-	local tip = equipped and equipped:FindFirstChild("Tip", true)
-	if tip and tip:IsA("Attachment") then
-		return tip.WorldPosition
+-- Fim da carga: devolve a fração carregada (0..1) e volta a andar normal
+local function takeCharge(player: Player, slot: number): number
+	local c = charges[player]
+	charges[player] = nil
+	StatsService.setSpeedMod(player, "Charge", nil)
+	if not c or c.slot ~= slot then
+		return 0
 	end
-	local hand = character:FindFirstChild("RightHand")
-	if hand and hand:IsA("BasePart") then
-		return hand.Position
-	end
-	local root = character:FindFirstChild("HumanoidRootPart")
-	return if root and root:IsA("BasePart") then root.Position + Vector3.new(0, 1, 0) else nil
-end
-
--- Ponto do impacto: mira limitada ao alcance; para no primeiro obstáculo (linha de visão).
--- Magias que caem do céu (sem projétil) descem até o chão.
-local function impactPoint(character: Model, from: Vector3, aim: Vector3, range: number, projectile: boolean): Vector3
-	local offset = aim - from
-	local dist = math.min(offset.Magnitude, range)
-	local dir = if offset.Magnitude > 0.01 then offset.Unit else Vector3.zAxis
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { character }
-	local hit = workspace:Raycast(from, dir * dist, params)
-	local point = if hit then hit.Position else from + dir * dist
-	if not projectile and not hit then
-		local ground = workspace:Raycast(point + Vector3.new(0, 4, 0), Vector3.new(0, -200, 0), params)
-		if ground then
-			point = ground.Position
-		end
-	end
-	return point
+	return os.clock() - c.t
 end
 
 local function readyCooldown(player: Player, key: string, seconds: number): boolean
@@ -143,6 +123,7 @@ local function castCombat(player: Player, data: any, slot: number, aim: Vector3)
 	if rank < spell.MinRank then
 		return fail(player, "Rank", "Combat", slot)
 	end
+	local held = takeCharge(player, slot)
 	local cost = SpellMath.combatMana(spell, SpellMath.itemBonus(equippedItems(player), "ManaCostReduction"))
 	local list = cooldowns[player]
 	if not list or (list[spell.Id] or 0) > os.clock() then
@@ -154,18 +135,57 @@ local function castCombat(player: Player, data: any, slot: number, aim: Vector3)
 	readyCooldown(player, spell.Id, SpellMath.cooldown(spell))
 	CombatService.occupy(player, spell.CastTime)
 
-	local from = castOrigin(character) :: Vector3
-	local to = impactPoint(character, from, aim, spell.Range, spell.Speed ~= nil)
-	Net.fireAll(Keys.Remotes.SpellFx.Name, player, "Cast", spell.Id, from, to)
+	local mult = if spell.Charge and held <= SpellConfig.ChargeTimeout
+		then SpellMath.chargeMult(spell, held / spell.Charge.Max)
+		else SpellMath.chargeMult(spell, 0)
+	local from, to = SpellAim.endpoints(character, spell, aim)
+	Net.fireAll(Keys.Remotes.SpellFx.Name, player, "Cast", spell.Id, from, to, mult)
 	task.delay(spell.CastTime, function()
 		if not aliveCharacter(player) or CombatService.isStunned(player) then
 			Net.fireAll(Keys.Remotes.SpellFx.Name, player, "Fizzle", spell.Id)
 			return
 		end
+		local start = SpellAim.rootPosition(character)
 		local travel = SpellMath.travelTime(spell, (to - from).Magnitude)
-		task.delay(travel, SpellResolver.impact, player, spell, to, rank, equippedItems(player), function()
-			SpellService.addMastery(player, spell.Element, SpellConfig.MasteryPerHit[spell.Tier])
+		task.delay(travel, function()
+			local pos, line = to, nil
+			if spell.Form == "Self" then
+				pos = SpellAim.rootPosition(character) or to -- explode onde o corpo está agora
+			elseif spell.Form == "Beam" then
+				line = from
+			elseif spell.Form == "Dash" and start then
+				-- o cliente move o próprio corpo; aceita a posição se ela for plausível
+				local now = SpellAim.rootPosition(character)
+				local ok = now and (now - start).Magnitude <= spell.Range * SpellConfig.DashSlack
+				pos, line = if ok then now :: Vector3 else to, start
+			end
+			SpellResolver.impact(player, spell, pos, rank, equippedItems(player), function()
+				SpellService.addMastery(player, spell.Element, SpellConfig.MasteryPerHit[spell.Tier])
+			end, { Mult = mult, LineFrom = line })
 		end)
+	end)
+end
+
+-- Apertou uma magia que carrega: começa a contar e anda devagar até soltar
+local function chargeStart(player: Player, data: any, slot: number)
+	local id = data.Hotbar.Combat[slot]
+	local spell = if id then SpellConfig.get(id) else nil
+	if not spell or not spell.Charge or not aliveCharacter(player) or not CombatService.canCast(player) then
+		return
+	end
+	local list = cooldowns[player]
+	if not list or (list[spell.Id] or 0) > os.clock() then
+		return
+	end
+	charges[player] = { slot = slot, t = os.clock() }
+	StatsService.setSpeedMod(player, "Charge", SpellConfig.ChargeWalkMult)
+	Net.fireAll(Keys.Remotes.SpellFx.Name, player, "Charge", spell.Id)
+	local mine = charges[player]
+	task.delay(SpellConfig.ChargeTimeout, function()
+		if charges[player] == mine then
+			takeCharge(player, slot) -- segurou e nunca soltou
+			Net.fireAll(Keys.Remotes.SpellFx.Name, player, "Fizzle", spell.Id)
+		end
 	end)
 end
 
@@ -179,8 +199,8 @@ local function castStaff(player: Player, aim: Vector3)
 	if not readyCooldown(player, bolt.Id, bolt.Cooldown - 0.05) then
 		return
 	end
-	local from = castOrigin(character) :: Vector3
-	local to = impactPoint(character, from, aim, bolt.Range, true)
+	local from = SpellAim.castOrigin(character) :: Vector3
+	local to = SpellAim.impactPoint(character, from, aim, bolt.Range, true)
 	Net.fireAll(Keys.Remotes.SpellFx.Name, player, "Staff", from, to)
 	task.delay(SpellMath.travelTime(bolt, (to - from).Magnitude), SpellResolver.staffImpact, player, to, equippedItems(player))
 end
@@ -223,6 +243,10 @@ local function onCast(player: Player, kind: any, slot: any, aim: any)
 	elseif kind == "Combat" then
 		if aimOk and Net.Validate.integer(slot, 1, #data.Hotbar.Combat) then
 			castCombat(player, data, slot, aim)
+		end
+	elseif kind == "ChargeStart" then
+		if Net.Validate.integer(slot, 1, #data.Hotbar.Combat) then
+			chargeStart(player, data, slot)
 		end
 	elseif kind == "Support" then
 		if Net.Validate.integer(slot, 1, #data.Hotbar.Support) then
@@ -343,6 +367,7 @@ function SpellService.Start()
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		cooldowns[player] = nil
+		charges[player] = nil
 	end)
 end
 

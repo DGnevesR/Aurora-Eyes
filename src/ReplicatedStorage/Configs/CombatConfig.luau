@@ -114,6 +114,12 @@ CombatConfig.Feedback = {
 	ShakeLight = 0.25,
 	ShakeHeavy = 0.6,
 	ShakeTaken = 0.45,
+	-- Sensação (Fase 4 da jogabilidade, VFX/MeleeFx)
+	LungeSpeed = 16, -- passo à frente a cada golpe do combo (studs/s durante o windup)
+	HeavyLungeSpeed = 26,
+	AfterimageCount = 3, -- fantasmas da esquiva
+	HitSparkColor = Color3.fromRGB(255, 236, 190),
+	ParryColor = Color3.fromRGB(255, 230, 120),
 }
 
 CombatConfig.Camera = {

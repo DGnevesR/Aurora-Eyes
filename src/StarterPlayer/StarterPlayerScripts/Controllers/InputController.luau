@@ -4,10 +4,14 @@
 --   Clique ....... combo (segurar = carregar ataque pesado)
 --   Botão dir. ... bloquear (soltar a tempo do golpe = aparar)
 --   Q ............ esquivar      Shift ... correr      Ctrl ... soltar/travar o mouse
---   1–4 .......... magias de combate      5–6 ... magias de suporte      G ... Grimório
+--   1–8 .......... magias de combate (as que carregam: segurar e soltar)   9, 0 ... suporte   G ... Grimório
+--   P ............ Configurações (códigos)   F ... voar (depois do código begod)   M ... Viagem
 --   (com cajado, o clique vira o Disparo do Cajado)
 
 local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 
 local UI = script.Parent.Parent.UI
 local HUD = require(UI.HUD)
@@ -15,8 +19,10 @@ local AttributesMenu = require(UI.AttributesMenu)
 local Grimoire = require(UI.Grimoire)
 local InscriptionMenu = require(UI.InscriptionMenu)
 local LoreReader = require(UI.LoreReader)
+local SettingsMenu = require(UI.SettingsMenu)
+local TravelMenu = require(UI.TravelMenu)
+local TravelConfig = require(ReplicatedStorage.Configs.TravelConfig)
 local Hotbar = require(UI.Hotbar)
-local CameraController = require(script.Parent.CameraController)
 local CombatController = require(script.Parent.CombatController)
 local SpellController = require(script.Parent.SpellController)
 
@@ -34,7 +40,7 @@ local function bind(name: string, sink: boolean, handler: (down: boolean) -> (),
 end
 
 local function menuOpen(): boolean
-	return AttributesMenu.isOpen() or Grimoire.isOpen() or InscriptionMenu.isOpen() or LoreReader.isOpen()
+	return AttributesMenu.isOpen() or Grimoire.isOpen() or InscriptionMenu.isOpen() or LoreReader.isOpen() or SettingsMenu.isOpen() or TravelMenu.isOpen()
 end
 
 -- Combate só com os menus fechados
@@ -91,10 +97,6 @@ local function toggleGrimoire(down: boolean)
 end
 
 function InputController.Start()
-	CameraController.addFreeCheck("Atributos", AttributesMenu.isOpen)
-	CameraController.addFreeCheck("Grimorio", Grimoire.isOpen)
-	CameraController.addFreeCheck("Mesa", InscriptionMenu.isOpen)
-	CameraController.addFreeCheck("Tomo", LoreReader.isOpen)
 	Hotbar.OnSlot = castSlot
 
 	HUD.Actions.ToggleAttributes = toggleAttributes
@@ -110,11 +112,37 @@ function InputController.Start()
 
 	bind("ToggleAttributes", true, toggleAttributes, Enum.KeyCode.C)
 	bind("ToggleGrimoire", true, toggleGrimoire, Enum.KeyCode.G)
-	local keys = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five, Enum.KeyCode.Six }
+	bind("ToggleTravel", true, function(down)
+		if down then
+			AttributesMenu.close()
+			Grimoire.close()
+			TravelMenu.toggle()
+		end
+	end, TravelConfig.Key)
+	bind("ToggleSettings", true, function(down)
+		if down then
+			SettingsMenu.toggle()
+		end
+	end, Enum.KeyCode.P)
+	local keys = {
+		Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five,
+		Enum.KeyCode.Six, Enum.KeyCode.Seven, Enum.KeyCode.Eight, Enum.KeyCode.Nine, Enum.KeyCode.Zero,
+	}
+	local nCombat = GameConfig.Hotbar.Combat
 	for i, key in keys do
+		if i > nCombat + GameConfig.Hotbar.Support then
+			break
+		end
 		bind("Spell" .. i, true, function(down)
-			if down then
-				castSlot(if i <= 4 then "Combat" else "Support", if i <= 4 then i else i - 4)
+			if i <= nCombat and SpellController.isCharged(i) then
+				-- magia que carrega: apertar começa a carga, soltar lança
+				if down and not menuOpen() then
+					SpellController.chargeStart(i)
+				elseif not down then
+					SpellController.chargeRelease(i)
+				end
+			elseif down then
+				castSlot(if i <= nCombat then "Combat" else "Support", if i <= nCombat then i else i - nCombat)
 			end
 		end, key)
 	end
@@ -122,11 +150,6 @@ function InputController.Start()
 	bind("Block", false, block, Enum.UserInputType.MouseButton2)
 	bind("Dodge", true, dodge, Enum.KeyCode.Q)
 	bind("Sprint", false, sprint, Enum.KeyCode.LeftShift)
-	bind("MouseLock", true, function(down)
-		if down then
-			CameraController.toggleUserLock()
-		end
-	end, Enum.KeyCode.LeftControl)
 end
 
 return InputController

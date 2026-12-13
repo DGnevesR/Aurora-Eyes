@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
+local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 
@@ -38,7 +39,7 @@ local function split(attr: string, count: number): { string }
 end
 
 function SpellState.hotbar(kind: string): { string }
-	return if kind == "Combat" then split(A.HotbarCombat, 4) else split(A.HotbarSupport, 2)
+	return if kind == "Combat" then split(A.HotbarCombat, GameConfig.Hotbar.Combat) else split(A.HotbarSupport, GameConfig.Hotbar.Support)
 end
 
 function SpellState.unlocked(): { [string]: boolean }

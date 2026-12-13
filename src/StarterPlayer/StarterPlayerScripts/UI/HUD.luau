@@ -1,6 +1,7 @@
 --!strict
--- HUD — barras de Vida/Mana/Stamina/Aurora, nível, título de classe, XP, aviso da Provação e
--- botões de atalho (necessários no celular). A hotbar de magias fica em UI/Hotbar.
+-- HUD — canto de cima à esquerda: retrato com a placa do nível, barras ornamentadas de Vida e Mana,
+-- título/XP e Aurora; stamina curta embaixo do personagem; aviso da Provação e botões de
+-- atalho (necessários no celular). Hotbar em UI/Hotbar; minimapa em UI/Minimap; nomes em UI/Nameplates.
 -- Só lê os atributos que o servidor replica.
 
 local Players = game:GetService("Players")
@@ -8,8 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
+local Skin = require(script.Parent.Skin)
 local Theme = require(script.Parent.Theme)
 
 local A = Keys.Attr
@@ -19,6 +20,8 @@ local HUD = {}
 
 -- Ações que o InputController liga aos botões da tela (down = apertou / soltou)
 HUD.Actions = {} :: { [string]: (down: boolean) -> () }
+-- Cor da gema do emblema (a Hotbar chama com a cor do elemento da 1ª magia)
+HUD.setEmblemColor = nil :: ((color: Color3) -> ())?
 
 local screen: ScreenGui
 
@@ -129,69 +132,150 @@ function HUD.Start()
 	screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screen.Parent = player:WaitForChild("PlayerGui")
 
-	-- Painel do personagem (canto inferior esquerdo)
-	local panel = Theme.panel({
-		Name = "Personagem",
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 16, 1, -16),
-		Size = UDim2.fromOffset(300, 150),
-	})
-	panel.Parent = screen
+	-- Canto de cima à esquerda (como a referência): retrato do jogador num aro de bronze com a placa do
+	-- nível, barra de Vida vermelha com coração e barra de Mana azul em molduras de metal; título/XP e
+	-- Aurora embaixo. A stamina é uma barra curta embaixo do personagem (centro da tela).
+	local top = Instance.new("Frame")
+	top.Name = "Status"
+	top.Position = UDim2.fromOffset(14, 8)
+	top.Size = UDim2.fromOffset(470, 150)
+	top.BackgroundTransparency = 1
+	top.Parent = screen
 
-	local levelBadge = Theme.panel({
-		Name = "Nivel",
-		Position = UDim2.fromOffset(10, 10),
-		Size = UDim2.fromOffset(40, 40),
-		BackgroundColor3 = Theme.Colors.PanelLight,
-	})
-	levelBadge.Parent = panel
-	local levelText = Theme.label({
+	local face = Instance.new("ImageLabel")
+	face.Name = "Rosto"
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromOffset(60, 60)
+	face.Size = UDim2.fromOffset(82, 82)
+	face.BackgroundColor3 = Color3.fromRGB(30, 26, 30)
+	face.BorderSizePixel = 0
+	face.Parent = top
+	Theme.corner(face, 41)
+	task.spawn(function()
+		local ok, url = pcall(function()
+			return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+		end)
+		if ok then
+			face.Image = url
+		end
+	end)
+	local ring = Skin.image("Retrato", { Size = UDim2.fromOffset(120, 120), ZIndex = 2 })
+	ring.Parent = top
+	local plate = Skin.image("Placa", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromOffset(60, 108),
+		Size = UDim2.fromOffset(96, 32),
+		ZIndex = 3,
+	}, 0.6)
+	plate.Parent = top
+	local levelText = Skin.text({
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Theme.FontBold,
-		TextSize = 18,
-		TextColor3 = Theme.Colors.Gold,
-	})
-	levelText.Parent = levelBadge
+		FontFace = Skin.Title,
+		TextSize = 15,
+		TextColor3 = Skin.Colors.Gold,
+		ZIndex = 4,
+	}, true)
+	levelText.Parent = plate
 
-	local titleText = Theme.label({
-		Position = UDim2.fromOffset(58, 8),
-		Size = UDim2.new(1, -66, 0, 22),
-		Font = Theme.FontTitle,
-		TextSize = 20,
-		TextColor3 = Theme.Colors.Gold,
-	})
-	titleText.Parent = panel
-	local xpText = Theme.label({
-		Position = UDim2.fromOffset(58, 30),
-		Size = UDim2.new(1, -66, 0, 18),
+	-- barra = moldura "Barra" (9-slice, ponta à direita) com o trilho e o preenchimento por baixo
+	local function frameBar(y: number, width: number, height: number, color: Color3, name: string): Bar
+		local holder = Instance.new("Frame")
+		holder.Name = name
+		holder.Position = UDim2.fromOffset(128, y)
+		holder.Size = UDim2.fromOffset(width, height)
+		holder.BackgroundTransparency = 1
+		holder.Parent = top
+		local k = height / 64 -- escala do 9-slice (a imagem tem 64 px de altura)
+		local track = Instance.new("Frame")
+		track.Name = "Trilho"
+		track.Position = UDim2.fromOffset(math.floor(22 * k), math.floor(20 * k))
+		track.Size = UDim2.new(1, -math.floor(22 * k + 76 * k), 0, math.ceil(24 * k) + 1)
+		track.BackgroundColor3 = Color3.fromRGB(14, 10, 12)
+		track.BorderSizePixel = 0
+		track.Parent = holder
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.BackgroundColor3 = color
+		fill.BorderSizePixel = 0
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.Parent = track
+		local grad = Instance.new("UIGradient")
+		grad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, color:Lerp(Color3.new(1, 1, 1), 0.45)),
+			ColorSequenceKeypoint.new(0.45, color),
+			ColorSequenceKeypoint.new(1, color:Lerp(Color3.new(0, 0, 0), 0.45)),
+		})
+		grad.Rotation = 90
+		grad.Parent = fill
+		Skin.image("Barra", { Size = UDim2.fromScale(1, 1), ZIndex = 2 }, k).Parent = holder
+		local text = Skin.text({
+			Position = UDim2.fromOffset(0, 0),
+			Size = UDim2.new(1, -math.floor(60 * k), 1, 0),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			FontFace = Skin.BodyBold,
+			TextSize = math.max(11, math.floor(height * 0.34)),
+			ZIndex = 3,
+			Text = name,
+		}, true)
+		text.Parent = holder
+		return { fill = fill, text = text }
+	end
+	local health = frameBar(14, 330, 46, Skin.Colors.Health, "Vida")
+	local mana = frameBar(60, 290, 36, Skin.Colors.Mana, "Mana")
+	Skin.text({
+		Position = UDim2.fromOffset(150, 0),
+		Size = UDim2.fromOffset(60, 14),
+		FontFace = Skin.BodyBold,
+		TextSize = 12,
+		TextColor3 = Skin.Colors.Gold,
+		Text = "VIDA",
+	}, true).Parent = top
+
+	-- cor do emblema = brilho do aro do retrato (cor do elemento da 1ª magia)
+	local ringGlow = Instance.new("UIStroke")
+	ringGlow.Thickness = 3
+	ringGlow.Transparency = 0.35
+	ringGlow.Color = Theme.Colors.AuroraB
+	ringGlow.Parent = face
+	HUD.setEmblemColor = function(color: Color3)
+		ringGlow.Color = color
+	end
+
+	local info = Skin.text({
+		Name = "Info",
+		Position = UDim2.fromOffset(136, 100),
+		Size = UDim2.fromOffset(330, 18),
 		TextSize = 13,
-		TextColor3 = Theme.Colors.TextDim,
-	})
-	xpText.Parent = panel
-
-	local bars = Instance.new("Frame")
-	bars.Name = "Barras"
-	bars.BackgroundTransparency = 1
-	bars.Position = UDim2.fromOffset(10, 58)
-	bars.Size = UDim2.new(1, -20, 1, -66)
-	bars.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = bars
-
-	local health = makeBar(bars, 1, Theme.Colors.Health, 20, "Vida")
-	local mana = makeBar(bars, 2, Theme.Colors.Mana, 16, "Mana")
-	local stamina = makeBar(bars, 3, Theme.Colors.Stamina, 16, "Stamina")
-	local aurora = makeBar(bars, 4, Color3.new(1, 1, 1), 12, "Aurora")
+		FontFace = Skin.BodyBold,
+		TextColor3 = Skin.Colors.Gold,
+	}, true)
+	info.Parent = top
+	local auroraHolder = Instance.new("Frame")
+	auroraHolder.Name = "AuroraBar"
+	auroraHolder.Position = UDim2.fromOffset(136, 122)
+	auroraHolder.Size = UDim2.fromOffset(200, 6)
+	auroraHolder.BackgroundTransparency = 1
+	auroraHolder.Parent = top
+	local aurora = makeBar(auroraHolder, 1, Color3.new(1, 1, 1), 6, "")
+	aurora.text.Visible = false
 	Theme.auroraGradient(aurora.fill)
 
+	-- stamina curta embaixo do personagem
+	local staminaHolder = Instance.new("Frame")
+	staminaHolder.Name = "Stamina"
+	staminaHolder.AnchorPoint = Vector2.new(0.5, 0)
+	staminaHolder.Position = UDim2.new(0.5, 0, 0.5, 120)
+	staminaHolder.Size = UDim2.fromOffset(110, 7)
+	staminaHolder.BackgroundTransparency = 1
+	staminaHolder.Parent = screen
+	local stamina = makeBar(staminaHolder, 1, Color3.fromRGB(70, 160, 235), 7, "")
+	stamina.text.Visible = false
+
 	local function refreshInfo()
-		levelText.Text = tostring(num(A.Level))
 		local title = player:GetAttribute(A.ClassTitle)
-		titleText.Text = if type(title) == "string" then title else "..."
-		xpText.Text = `XP: {num(A.XP)}`
+		levelText.Text = `Nv. {num(A.Level)}`
+		info.Text = `{if type(title) == "string" then title else "..."}  ·  XP {num(A.XP)}`
 	end
 	local function refreshResources()
 		setBar(mana, "Mana", num(A.Mana), num(A.MaxMana))
@@ -253,26 +337,6 @@ function HUD.Start()
 			task.wait(0.2)
 		end
 	end)
-
-	-- Arma equipada (acima da hotbar)
-	local weaponLabel = Theme.label({
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -74),
-		Size = UDim2.fromOffset(300, 18),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Theme.FontBold,
-		TextSize = 13,
-		TextColor3 = Theme.Colors.Gold,
-		TextStrokeTransparency = 0.6,
-	})
-	weaponLabel.Parent = screen
-	local function refreshWeapon()
-		local id = player:GetAttribute(A.MainHand)
-		local def = if type(id) == "string" then ItemConfig.Items[id] else nil
-		weaponLabel.Text = if def then def.DisplayName else "Punhos"
-	end
-	player:GetAttributeChangedSignal(A.MainHand):Connect(refreshWeapon)
-	refreshWeapon()
 end
 
 return HUD

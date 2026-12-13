@@ -1,0 +1,4 @@
+--!strict
+-- Animate (vazio de propósito) — substitui o script "Animate" padrão do Roblox. As animações do
+-- personagem R6 (andar, correr, pular, combate, magia) são tocadas pelo CharacterAnimator
+-- (StarterPlayerScripts/Controllers) com os clipes feitos no Blender (blender/anim_r6.py).

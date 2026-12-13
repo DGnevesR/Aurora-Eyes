@@ -1,6 +1,7 @@
 --!strict
--- Hotbar — 4 magias de combate (teclas 1–4) + 2 de suporte (5–6), com cor do elemento, recarga
--- visível, aviso de mana insuficiente e o slot piscando quando a magia não sai.
+-- Hotbar — "Inventário de Magia": faixa ornamentada + slots quadrados de bronze com o ícone pintado da
+-- magia (atlas UI/Skin) e a tecla embaixo: 8 de combate (1–8) e 2 de suporte (9 e 0). Recarga visível,
+-- aviso de mana insuficiente e o slot piscando quando a magia não sai.
 -- No celular, tocar no slot lança a magia (HUD.Actions.CastSlot).
 
 local Players = game:GetService("Players")
@@ -9,15 +10,21 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
+local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellState = require(script.Parent.Parent.Controllers.SpellState)
-local Theme = require(script.Parent.Theme)
+local HUD = require(script.Parent.HUD)
+local Skin = require(script.Parent.Skin)
 
 local player = Players.LocalPlayer
 local A = Keys.Attr
 
 local Hotbar = {}
+
+local SLOT = 66 -- lado do slot
+local GAP = 6
+local NORMAL = Color3.new(1, 1, 1)
 
 -- Chamado ao tocar num slot (o InputController liga ao SpellController)
 Hotbar.OnSlot = nil :: ((kind: string, slot: number) -> ())?
@@ -25,101 +32,66 @@ Hotbar.OnSlot = nil :: ((kind: string, slot: number) -> ())?
 type Slot = {
 	kind: string,
 	index: number,
-	frame: TextButton,
-	icon: Frame,
-	name: TextLabel,
+	frame: ImageButton,
+	icon: ImageLabel,
 	cooldown: Frame,
 	cdText: TextLabel,
-	stroke: UIStroke,
 	id: string,
 }
 
 local slots: { Slot } = {}
 
-local function shortName(name: string): string
-	-- "Bola de Fogo Simples" → "Bola de Fogo"; nomes curtos ficam inteiros
-	local words = string.split(name, " ")
-	if #words <= 2 then
-		return name
-	end
-	return words[1] .. " " .. words[2] .. " " .. words[3]
-end
-
 local function makeSlot(parent: Instance, kind: string, index: number, key: number, order: number): Slot
-	local frame = Instance.new("TextButton")
-	frame.Name = kind .. index
-	frame.Text = ""
-	frame.AutoButtonColor = false
-	frame.Size = UDim2.fromOffset(56, 56)
-	frame.LayoutOrder = order
-	frame.BackgroundColor3 = Theme.Colors.Panel
-	frame.BackgroundTransparency = Theme.PanelTransparency
-	frame.BorderSizePixel = 0
-	Theme.corner(frame, 8)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = if kind == "Support" then Theme.Colors.AuroraA else Theme.Colors.Gold
-	stroke.Thickness = 1
-	stroke.Transparency = 0.2
-	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	stroke.Parent = frame
-	frame.Parent = parent
+	local holder = Instance.new("Frame")
+	holder.Name = kind .. index
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(SLOT, SLOT + 18)
+	holder.LayoutOrder = order
+	holder.Parent = parent
 
-	local icon = Instance.new("Frame")
-	icon.Name = "Icone"
-	icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	icon.Position = UDim2.fromScale(0.5, 0.42)
-	icon.Size = UDim2.fromOffset(26, 26)
-	icon.BorderSizePixel = 0
-	icon.Rotation = 45
-	icon.Visible = false
-	Theme.corner(icon, 4)
-	icon.Parent = frame
-
-	local name = Theme.label({
-		Name = "Nome",
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -2),
-		Size = UDim2.new(1, -4, 0, 14),
-		TextXAlignment = Enum.TextXAlignment.Center,
-		TextScaled = true,
-		Font = Theme.FontBold,
-		TextColor3 = Theme.Colors.Text,
+	-- ícone por baixo, moldura de bronze por cima
+	local icon = Skin.icon("", {
+		Name = "Icone",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromOffset(SLOT / 2, SLOT / 2),
+		Size = UDim2.fromOffset(SLOT - 16, SLOT - 16),
+		BackgroundColor3 = Color3.fromRGB(18, 14, 16),
+		BackgroundTransparency = 0.15,
 	})
-	name.Parent = frame
-
-	Theme.label({
-		Size = UDim2.fromOffset(14, 14),
-		Position = UDim2.fromOffset(4, 2),
-		TextSize = 11,
-		Font = Theme.FontBold,
-		TextColor3 = Theme.Colors.TextDim,
-		Text = tostring(key),
-		ZIndex = 3,
-	}).Parent = frame
-
+	icon.Parent = holder
 	local cooldown = Instance.new("Frame")
 	cooldown.Name = "Recarga"
 	cooldown.AnchorPoint = Vector2.new(0, 1)
-	cooldown.Position = UDim2.fromScale(0, 1)
+	cooldown.Position = UDim2.new(0, 0, 1, 0)
 	cooldown.Size = UDim2.fromScale(1, 0)
 	cooldown.BackgroundColor3 = Color3.new(0, 0, 0)
 	cooldown.BackgroundTransparency = 0.35
 	cooldown.BorderSizePixel = 0
 	cooldown.ZIndex = 2
-	Theme.corner(cooldown, 8)
-	cooldown.Parent = frame
-
-	local cdText = Theme.label({
+	cooldown.Parent = icon
+	local frame = Skin.button("Slot", { Size = UDim2.fromOffset(SLOT, SLOT), ZIndex = 3 })
+	frame.Parent = holder
+	local cdText = Skin.text({
 		Size = UDim2.fromScale(1, 1),
 		TextXAlignment = Enum.TextXAlignment.Center,
-		Font = Theme.FontBold,
-		TextSize = 18,
-		ZIndex = 3,
+		FontFace = Skin.Title,
+		TextSize = 20,
+		ZIndex = 4,
 		Text = "",
-	})
+	}, true)
 	cdText.Parent = frame
+	Skin.text({
+		Name = "Tecla",
+		Position = UDim2.fromOffset(0, SLOT),
+		Size = UDim2.new(1, 0, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		FontFace = Skin.BodyBold,
+		TextSize = 13,
+		TextColor3 = if kind == "Support" then Color3.fromRGB(150, 235, 200) else Skin.Colors.Gold,
+		Text = `[{key % 10}]`, -- a 10ª tecla é o "0"
+	}, true).Parent = holder
 
-	local slot: Slot = { kind = kind, index = index, frame = frame, icon = icon, name = name, cooldown = cooldown, cdText = cdText, stroke = stroke, id = "" }
+	local slot: Slot = { kind = kind, index = index, frame = frame, icon = icon, cooldown = cooldown, cdText = cdText, id = "" }
 	frame.Activated:Connect(function()
 		if Hotbar.OnSlot then
 			Hotbar.OnSlot(kind, index)
@@ -130,23 +102,17 @@ end
 
 local function refresh()
 	local bars = { Combat = SpellState.hotbar("Combat"), Support = SpellState.hotbar("Support") }
+	-- brilho do retrato do HUD com a cor do elemento da 1ª magia
+	local first = SpellMath.find(bars.Combat[1] or "")
+	local firstElement = first and ElementConfig.Elements[(first :: any).Element]
+	if HUD.setEmblemColor and firstElement then
+		HUD.setEmblemColor(firstElement.Color)
+	end
 	for _, slot in slots do
 		local id = bars[slot.kind][slot.index] or ""
 		slot.id = id
-		local spell, support = SpellMath.find(id)
-		local def: any = spell or support
-		if def then
-			slot.icon.Visible = true
-			slot.icon.BackgroundColor3 = def.Color
-			local element = ElementConfig.Elements[def.Element]
-			slot.frame.BackgroundColor3 = if element then element.Color:Lerp(Theme.Colors.Panel, 0.75) else Theme.Colors.Panel
-			slot.name.Text = shortName(def.Name)
-			slot.name.TextTransparency = if SpellState.usable(id) then 0 else 0.5
-		else
-			slot.icon.Visible = false
-			slot.frame.BackgroundColor3 = Theme.Colors.Panel
-			slot.name.Text = ""
-		end
+		Skin.setIcon(slot.icon, if id ~= "" then "S_" .. id else "")
+		slot.icon.ImageTransparency = if id ~= "" and not SpellState.usable(id) then 0.6 else 0
 	end
 end
 
@@ -179,18 +145,16 @@ local function update()
 		local left, fraction = SpellState.cooldown(slot.id)
 		slot.cooldown.Size = UDim2.fromScale(1, fraction)
 		slot.cdText.Text = if left > 0 then (if left >= 1 then tostring(math.ceil(left)) else string.format("%.1f", left)) else ""
-		slot.cdText.TextColor3 = Theme.Colors.Text
-		slot.icon.BackgroundTransparency = if m < manaCost(slot.id) then 0.65 else 0
+		-- sem mana: ícone azulado e apagado
+		slot.icon.ImageColor3 = if m < manaCost(slot.id) then Color3.fromRGB(110, 120, 170) else NORMAL
 	end
 end
 
 local function flash(kind: string, index: number)
 	for _, slot in slots do
 		if slot.kind == kind and slot.index == index then
-			slot.stroke.Color = Theme.Colors.Bad
-			slot.stroke.Thickness = 3
-			local goal = { Thickness = 1, Color = if kind == "Support" then Theme.Colors.AuroraA else Theme.Colors.Gold }
-			TweenService:Create(slot.stroke, TweenInfo.new(0.45), goal):Play()
+			slot.frame.ImageColor3 = Color3.fromRGB(255, 70, 50)
+			TweenService:Create(slot.frame, TweenInfo.new(0.45), { ImageColor3 = NORMAL }):Play()
 		end
 	end
 end
@@ -202,30 +166,67 @@ function Hotbar.Start()
 	screen.IgnoreGuiInset = false
 	screen.Parent = player:WaitForChild("PlayerGui")
 
+	local nCombat, nSupport = GameConfig.Hotbar.Combat, GameConfig.Hotbar.Support
+	local width = (nCombat + nSupport) * (SLOT + GAP) + 18
+	local root = Instance.new("Frame")
+	root.Name = "Inventario"
+	root.AnchorPoint = Vector2.new(0.5, 1)
+	root.Position = UDim2.new(0.5, 0, 1, -6)
+	root.Size = UDim2.fromOffset(width, SLOT + 18 + 40)
+	root.BackgroundTransparency = 1
+	root.Parent = screen
+	-- telas estreitas: a barra encolhe para caber
+	local scale = Instance.new("UIScale")
+	scale.Parent = root
+	local function fit()
+		local camera = workspace.CurrentCamera
+		local view = if camera then camera.ViewportSize.X else 1280
+		scale.Scale = math.min(1, (view - 20) / width)
+	end
+	fit()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
+	end
+
+	local banner = Skin.image("FaixaPequena", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.fromOffset(300, 44),
+	})
+	banner.Parent = root
+	Skin.text({
+		Size = UDim2.fromScale(1, 1),
+		TextXAlignment = Enum.TextXAlignment.Center,
+		FontFace = Skin.Title,
+		TextSize = 15,
+		TextColor3 = Skin.Colors.Gold,
+		Text = "INVENTÁRIO DE MAGIA",
+	}, true).Parent = banner
+
 	local bar = Instance.new("Frame")
 	bar.Name = "Slots"
 	bar.AnchorPoint = Vector2.new(0.5, 1)
-	bar.Position = UDim2.new(0.5, 0, 1, -12)
-	bar.Size = UDim2.fromOffset(6 * 62 + 16, 56)
+	bar.Position = UDim2.fromScale(0.5, 1)
+	bar.Size = UDim2.new(1, 0, 0, SLOT + 18)
 	bar.BackgroundTransparency = 1
-	bar.Parent = screen
+	bar.Parent = root
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, GAP)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = bar
 
-	for i = 1, 4 do
+	for i = 1, nCombat do
 		table.insert(slots, makeSlot(bar, "Combat", i, i, i))
 	end
 	local gap = Instance.new("Frame")
-	gap.Size = UDim2.fromOffset(10, 56)
+	gap.Size = UDim2.fromOffset(10, SLOT)
 	gap.BackgroundTransparency = 1
-	gap.LayoutOrder = 5
+	gap.LayoutOrder = nCombat + 1
 	gap.Parent = bar
-	for i = 1, 2 do
-		table.insert(slots, makeSlot(bar, "Support", i, 4 + i, 5 + i))
+	for i = 1, nSupport do
+		table.insert(slots, makeSlot(bar, "Support", i, nCombat + i, nCombat + 1 + i))
 	end
 
 	refresh()

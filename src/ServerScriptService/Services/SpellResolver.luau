@@ -24,13 +24,17 @@ function SpellResolver.setTrialHook(fn: (player: Player, element: string, crysta
 	trialHook = fn
 end
 
-local function targetsIn(pos: Vector3, radius: number, caster: Model?): { Model }
+local function overlap(caster: Model?): OverlapParams
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = if caster then { caster } else {}
+	return params
+end
+
+local function uniqueTargets(parts: { BasePart }, caster: Model?): { Model }
 	local seen: { [Model]: boolean } = {}
 	local list = {}
-	for _, part in workspace:GetPartBoundsInRadius(pos, radius, params) do
+	for _, part in parts do
 		local target = DamageService.resolveTarget(part)
 		if target and target ~= caster and not seen[target] and CombatHitbox.isEnemyTarget(target) then
 			seen[target] = true
@@ -38,6 +42,21 @@ local function targetsIn(pos: Vector3, radius: number, caster: Model?): { Model 
 		end
 	end
 	return list
+end
+
+local function targetsIn(pos: Vector3, radius: number, caster: Model?): { Model }
+	return uniqueTargets(workspace:GetPartBoundsInRadius(pos, radius, overlap(caster)), caster)
+end
+
+-- Tudo numa faixa reta de `from` até `to` com meia-largura `radius` (feixe, investida)
+local function targetsOnLine(from: Vector3, to: Vector3, radius: number, caster: Model?): { Model }
+	local length = (to - from).Magnitude
+	if length < 0.5 then
+		return targetsIn(to, radius, caster)
+	end
+	local cf = CFrame.lookAt((from + to) / 2, to)
+	local size = Vector3.new(radius * 2, radius * 2, length + radius)
+	return uniqueTargets(workspace:GetPartBoundsInBox(cf, size, overlap(caster)), caster)
 end
 
 local function hitCrystals(player: Player, element: string, pos: Vector3, radius: number)
@@ -103,8 +122,13 @@ local function chain(player: Player, first: Model, amount: number, spell: SpellC
 	end
 end
 
+export type ImpactOptions = {
+	Mult: number?, -- carga (SpellMath.chargeMult)
+	LineFrom: Vector3?, -- feixe/investida: acerta a faixa de LineFrom até pos
+}
+
 -- Impacto de uma magia de combate. onHit é chamado uma vez se acertou alguma coisa (maestria).
-function SpellResolver.impact(player: Player, spell: SpellConfig.Spell, pos: Vector3, rank: number, equipped: { string }, onHit: () -> ())
+function SpellResolver.impact(player: Player, spell: SpellConfig.Spell, pos: Vector3, rank: number, equipped: { string }, onHit: () -> (), opts: ImpactOptions?)
 	local attrs = StatsService.getAttributes(player)
 	local derived = StatsService.getDerived(player)
 	if not attrs or not derived then
@@ -119,6 +143,10 @@ function SpellResolver.impact(player: Player, spell: SpellConfig.Spell, pos: Vec
 		workspace:GetAttribute("BloodMoon") == true,
 		SpellMath.itemBonus(equipped, "MagicPower")
 	)
+	local mult = (opts and opts.Mult) or 1
+	local lineFrom = opts and opts.LineFrom
+	total *= mult
+	local radius = spell.Radius * math.sqrt(mult) -- carga também alarga a área
 	local hits = spell.Hits or 1
 	local perHit = total / hits
 	local anyHit = false
@@ -128,7 +156,10 @@ function SpellResolver.impact(player: Player, spell: SpellConfig.Spell, pos: Vec
 		if i > 1 then
 			task.wait(spell.HitInterval or 0.3)
 		end
-		local targets = targetsIn(pos, spell.Radius, caster)
+		if spell.Form == "Self" and caster then
+			pos = caster:GetPivot().Position -- a coroa acompanha o corpo
+		end
+		local targets = if lineFrom then targetsOnLine(lineFrom, pos, radius, caster) else targetsIn(pos, radius, caster)
 		for _, target in targets do
 			anyHit = true
 			struck[target] = true
@@ -138,7 +169,7 @@ function SpellResolver.impact(player: Player, spell: SpellConfig.Spell, pos: Vec
 			end
 		end
 		if i == 1 then
-			hitCrystals(player, spell.Element, pos, spell.Radius) -- cristal da Provação não dá maestria
+			hitCrystals(player, spell.Element, pos, radius) -- cristal da Provação não dá maestria
 			if spell.Chain and targets[1] then
 				chain(player, targets[1], perHit, spell, caster)
 			end

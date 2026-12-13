@@ -18,6 +18,9 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Animator = require(script.Parent.CharacterAnimator)
 local CameraController = require(script.Parent.CameraController)
 local SoundFX = require(script.Parent.SoundFX)
+local MeleeFx = require(script.Parent.VFX.MeleeFx)
+local ScreenFx = require(script.Parent.VFX.ScreenFx)
+local VfxConfig = require(ReplicatedStorage.Configs.VfxConfig)
 
 local player = Players.LocalPlayer
 local A = Keys.Attr
@@ -128,6 +131,11 @@ local function attack(heavy: boolean)
 	end
 	lastSwingEnd = now + total
 	Animator.swing(char, comboIndex, heavy, windup, total)
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		MeleeFx.lunge(root, windup, heavy)
+	end
+	MeleeFx.swingTrail(char, total)
 	task.delay(windup * 0.8, function()
 		SoundFX.play(if heavy then "SwingHeavy" else "Swing", (char :: any).HumanoidRootPart)
 	end)
@@ -242,6 +250,7 @@ function CombatController.dodge()
 		att:Destroy()
 	end)
 	Animator.oneShot(char, "Dodge")
+	MeleeFx.afterimage(char, duration)
 	SoundFX.play("Dodge", root)
 end
 
@@ -305,6 +314,7 @@ local function onFx(who: Player, kind: string, a: any, b: any, c: any)
 		-- O jogador local já animou isto na hora; só reage ao que vem de fora
 		if kind == "Parry" then
 			Animator.oneShot(char, "Parry")
+			MeleeFx.parry(char)
 			SoundFX.play("Parry", root)
 			CameraController.shake(CombatConfig.Feedback.ShakeLight)
 		elseif kind == "Blocked" then
@@ -329,6 +339,7 @@ local function onFx(who: Player, kind: string, a: any, b: any, c: any)
 	if kind == "Swing" or kind == "Heavy" then
 		local windup, total = CombatMath.swingTimes({}, w, kind == "Heavy")
 		Animator.swing(char, tonumber(a) or 1, kind == "Heavy", windup, total)
+		MeleeFx.swingTrail(char, total)
 		SoundFX.play(if kind == "Heavy" then "SwingHeavy" else "Swing", root)
 	elseif kind == "Charge" then
 		Animator.charge(char)
@@ -338,6 +349,11 @@ local function onFx(who: Player, kind: string, a: any, b: any, c: any)
 		Animator.stop(char)
 	elseif kind == "Dodge" or kind == "Hurt" or kind == "Parry" or kind == "GuardBreak" then
 		Animator.oneShot(char, kind)
+		if kind == "Dodge" then
+			MeleeFx.afterimage(char, CombatConfig.Dodge.Duration)
+		elseif kind == "Parry" then
+			MeleeFx.parry(char)
+		end
 	elseif kind == "Blocked" then
 		SoundFX.play("Block", root)
 	end
@@ -352,12 +368,19 @@ function CombatController.Start()
 	end)
 
 	-- Acertos: hit-stop + tremor + som (quem bateu); tremor (quem apanhou)
-	Remotes.event(Keys.Remotes.DamageNumber.Name).OnClientEvent:Connect(function(position, _amount, _type, crit, role, heavy)
+	Remotes.event(Keys.Remotes.DamageNumber.Name).OnClientEvent:Connect(function(position, _amount, damageType, crit, role, heavy)
 		local char = player.Character
 		if not char or typeof(position) ~= "Vector3" then
 			return
 		end
 		local strong = heavy == true or crit == true
+		if damageType == "Fisico" then
+			local root = char:FindFirstChild("HumanoidRootPart")
+			MeleeFx.hit(position, if root and root:IsA("BasePart") then root.Position else nil, strong)
+		end
+		if role == "dealt" and crit == true and VfxConfig.ImpactFrame.MeleeOnCrit then
+			ScreenFx.ImpactFrame(Color3.fromRGB(255, 255, 255), CombatConfig.Feedback.HitSparkColor, true)
+		end
 		if role == "dealt" then
 			Animator.freeze(char, if strong then CombatConfig.Feedback.HeavyHitStop else CombatConfig.Feedback.HitStop)
 			CameraController.shake(if strong then CombatConfig.Feedback.ShakeHeavy else CombatConfig.Feedback.ShakeLight)

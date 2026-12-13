@@ -30,7 +30,8 @@ local Template = {
 	Elements = elements, -- rank e maestria por elemento
 	UnlockedSpells = { "BolaDeFogoSimples" } :: { string },
 	Hotbar = {
-		Combat = { "BolaDeFogoSimples", "", "", "" } :: { string },
+		-- 8 slots (v2). Começa com as magias de forma nova + a Bola de Fogo
+		Combat = { "FeixeArcano", "CoroaDeTrovoes", "LancasDaAurora", "InvestidaFlamejante", "BolaDeFogoSimples", "", "", "" } :: { string },
 		Support = { "", "" } :: { string },
 	},
 

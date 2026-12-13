@@ -6,8 +6,14 @@ local GameConfig = {}
 
 GameConfig.Data = {
 	StoreName = "OlhosDeAurora_Player_v1", -- nome do DataStore (trocar invalida todos os saves!)
-	SchemaVersion = 1, -- versão do esquema de dados; subir = escrever migração em Data/Migrations
+	SchemaVersion = 2, -- versão do esquema de dados; subir = escrever migração em Data/Migrations
 	KeyPrefix = "Player_",
+}
+
+-- Barra de golpes: 8 magias de combate (teclas 1–8) + 2 de suporte (9 e 0) — v2 do save
+GameConfig.Hotbar = {
+	Combat = 8,
+	Support = 2,
 }
 
 GameConfig.Flags = {
@@ -17,6 +23,19 @@ GameConfig.Flags = {
 	-- Permite gastar XP pelo menu fora do Altar (o prompt pede só no Altar por enquanto)
 	SpendXPAnywhere = false,
 	PvP = false, -- jogadores não se acertam (decidir depois)
+}
+
+-- Corpo do personagem: R6 (6 partes) para as animações feitas no Blender (blender/anim_r6.py).
+-- Funciona mesmo sem publicar o jogo: o CharacterService põe um StarterCharacter R6 e veste o avatar.
+GameConfig.Character = {
+	ForceR6 = true,
+	ApplyAvatar = false, -- true = veste roupa/acessórios do avatar do jogador (pode deformar o R6)
+	-- Cores do corpo R6 padrão quando ApplyAvatar = false
+	Colors = {
+		Skin = Color3.fromRGB(234, 184, 146),
+		Torso = Color3.fromRGB(40, 60, 120),
+		Legs = Color3.fromRGB(30, 30, 40),
+	},
 }
 
 -- Limite de frequência por jogador e por remote: no máximo Max chamadas por janela de Window segundos
@@ -29,6 +48,8 @@ GameConfig.RateLimits = {
 	SetHotbar = { Max = 8, Window = 1 },
 	CraftRune = { Max = 4, Window = 1 },
 	InscribeRune = { Max = 4, Window = 1 },
+	RedeemCode = { Max = 3, Window = 5 },
+	RequestTravel = { Max = 2, Window = 2 },
 }
 
 GameConfig.Altar = {

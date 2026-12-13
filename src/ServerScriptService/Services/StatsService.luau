@@ -201,6 +201,19 @@ function StatsService.restoreAll(player: Player)
 	refresh(player, true)
 end
 
+-- Põe todos os atributos num valor (limitado ao máximo) e enche os recursos — código "begod"
+function StatsService.setAllAttributes(player: Player, value: number)
+	local data = DataService.get(player)
+	if not data then
+		return
+	end
+	local v = math.clamp(math.floor(value), StatsConfig.BaseAttributeValue, StatsConfig.MaxAttributeValue)
+	for _, name in StatsConfig.AttributeOrder do
+		data.Attributes[name] = v
+	end
+	refresh(player, true)
+end
+
 -- Dá XP ao jogador. `reason` serve para log/estatística (missão, POI, tomo...)
 function StatsService.addXP(player: Player, amount: number, reason: string)
 	local data = DataService.get(player)

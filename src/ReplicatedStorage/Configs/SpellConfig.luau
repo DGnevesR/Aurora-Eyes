@@ -12,6 +12,12 @@
 --   Slow = { Mult, Duration }     → marca o alvo como lento (atributo SlowedUntil/SlowMult)
 --   Dot = { Ticks, Interval, Fraction } → dano por tempo depois do impacto (Fraction do dano por tique)
 --   Chain = { Jumps, Range, Falloff } → salta para os alvos mais próximos
+--   Form = forma da magia (sem Form = cai no ponto mirado, como sempre):
+--     "Self" → explode em volta do corpo de quem lança (Radius = área)
+--     "Beam" → feixe reto da mão até o alcance/obstáculo; acerta tudo na linha (Radius = largura)
+--     "Dash" → quem lança avança até o ponto mirado (Speed = studs/s) e acerta tudo no caminho
+--   Charge = { Max, MinMult, MaxMult } → segurar a tecla carrega (até Max s): dano e tamanho vão de
+--     MinMult (soltou na hora) a MaxMult (carga cheia). Quem carrega anda mais devagar (ChargeWalkMult).
 
 export type Spell = {
 	Id: string,
@@ -34,6 +40,8 @@ export type Spell = {
 	Slow: { Mult: number, Duration: number }?,
 	Dot: { Ticks: number, Interval: number, Fraction: number }?,
 	Chain: { Jumps: number, Range: number, Falloff: number }?,
+	Form: string?, -- "Self" | "Beam" | "Dash"
+	Charge: { Max: number, MinMult: number, MaxMult: number }?,
 }
 
 local function rgb(r: number, g: number, b: number): Color3
@@ -61,7 +69,14 @@ SpellConfig.Visuals = {
 	"Fireball", "IceSpear", "Lightning", "Meteor", "Judgement", "Wave", "Barrage", "Spikes", "Vortex", "Rain",
 	"Nova", "Pillar", "Poison", "VoidOrb", "ChainLightning", "Phoenix", "Rift", "Breath", "Starfall",
 	"BlackHole", "Apocalypse", "WandBolt",
+	-- feitos no Olhos de Aurora (VFX/SpellForms)
+	"SpearRain", "ThunderCrown", "ArcBeam", "FlameDash",
 }
+
+-- Carga e formas (Fase 3 da jogabilidade)
+SpellConfig.ChargeWalkMult = 0.55 -- velocidade de quem está carregando
+SpellConfig.ChargeTimeout = 6 -- carga esquecida (segurou e não soltou) é descartada depois disso
+SpellConfig.DashSlack = 1.35 -- o servidor aceita o avanço até Range × isto (atraso de rede)
 
 -- Os efeitos usam os nomes de elemento do Mage Legends (partículas e sons por elemento)
 SpellConfig.VfxElement = {
@@ -103,6 +118,11 @@ SpellConfig.Spells = {
 	-- Sagrado
 	{ Id = "LancaDivina", Name = "Lança Divina", Element = "Sagrado", Tier = 2, MinRank = 2, Visual = "IceSpear", Range = 140, Radius = 22, CastTime = 0.55, Speed = 180, Color = rgb(255, 215, 90), Color2 = rgb(255, 255, 230), Description = "Uma lança dourada de luz pura." },
 	{ Id = "JulgamentoDoCaos", Name = "Julgamento do Caos", Element = "Sagrado", Tier = 5, MinRank = 5, Visual = "Judgement", Range = 145, Radius = 28, CastTime = 0.8, ImpactDelay = 0.6, Color = rgb(255, 40, 100), Color2 = rgb(255, 210, 60), Description = "Um pilar do caos desce dos céus." },
+	-- Formas novas (Fase 3 da jogabilidade): em volta do corpo, chuva do céu, feixe e investida
+	{ Id = "CoroaDeTrovoes", Name = "Coroa de Trovões", Element = "Raio", Tier = 2, MinRank = 1, Visual = "ThunderCrown", Form = "Self", Range = 0, Radius = 16, CastTime = 0.3, ImpactDelay = 0.08, Color = rgb(110, 180, 255), Color2 = rgb(235, 250, 255), Description = "Raios explodem em volta do seu corpo.", Starter = true, Hits = 2, HitInterval = 0.25 },
+	{ Id = "LancasDaAurora", Name = "Lanças da Aurora", Element = "Sagrado", Tier = 2, MinRank = 1, Visual = "SpearRain", Range = 110, Radius = 14, CastTime = 0.3, ImpactDelay = 0.55, Color = rgb(255, 225, 120), Color2 = rgb(255, 255, 235), Description = "Segure para carregar: lanças de luz caem do céu.", Starter = true, Hits = 4, HitInterval = 0.18, Charge = { Max = 1.2, MinMult = 0.7, MaxMult = 1.6 } },
+	{ Id = "FeixeArcano", Name = "Feixe Arcano", Element = "Arcano", Tier = 2, MinRank = 1, Visual = "ArcBeam", Form = "Beam", Range = 95, Radius = 3, CastTime = 0.15, ImpactDelay = 0.05, Color = rgb(190, 110, 255), Color2 = rgb(255, 235, 255), Description = "Segure para carregar: um feixe que atravessa tudo na linha.", Starter = true, Charge = { Max = 1.5, MinMult = 0.6, MaxMult = 2 } },
+	{ Id = "InvestidaFlamejante", Name = "Investida Flamejante", Element = "Fogo", Tier = 1, MinRank = 1, Visual = "FlameDash", Form = "Dash", Range = 38, Radius = 6, CastTime = 0.1, Speed = 120, Color = rgb(255, 110, 30), Color2 = rgb(255, 225, 120), Description = "Avança em chamas e queima tudo no caminho.", Starter = true },
 } :: { Spell }
 
 -- Ataque básico do cajado: troca o clique quando há um cajado equipado (sem mana, recarga curta)
