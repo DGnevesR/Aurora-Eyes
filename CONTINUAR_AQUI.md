@@ -1,5 +1,15 @@
 # >>> RETOMAR AQUI (2026-12-13, depois de reiniciar)
 
+## ESTADO PARA O OUTRO PC (2026-12-13, 23h45)
+- ATENÇÃO: o place foi fechado sem salvar. O OlhosDeAurora.rbxlx do repo é o das 18:49 e NÃO tem o que foi importado
+  à noite: ServerStorage.Arvores2, ServerStorage.Pedras2, ServerStorage.Luas, ServerStorage.Aurora_Ceu (talvez) e a
+  vitrine workspace.FloraVitrine. Os ids das imagens continuam valendo (estão no Roblox), então AuroraSky e MoonSky
+  funcionam só com o código. Para ter os modelos de novo: Import 3D de assets/flora/Arvores2.fbx e assets/flora/Pedras2.fbx
+  (escala: árvores ScaleTo(51.36/maior lado), pedras ScaleTo(18.52/altura); Color branco; folhas com SurfaceAppearance
+  AlphaMode Transparency), depois salvar em arquivo.
+- Feito e no GitHub: aurora, 9 árvores + arbusto + grama, 12 pedras pintadas (Pedras2.fbx já com as raízes no lugar),
+  4 luas + MoonSky. Falta: testar AuroraSky e MoonSky em Play, trocar a vegetação da ilha pelos modelos novos.
+
 ## FASES DA LUA (2026-12-13)
 - `blender/moon_tex.py` pinta 4 luas (numpy): Padrão, Cheia (padrão mais clara + halo maior), Minguante (crescente com parede de pedra), Sangue. Saída `assets/moon/*.png`, `assets/meshes/Luas.fbx`, prévia `assets/previews/Luas.png`.
 - Importadas no Studio (modelo `Luas` em ServerStorage); ids em `WorldConfig.Moon.Textures`.
