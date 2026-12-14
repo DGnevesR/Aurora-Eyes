@@ -59,6 +59,9 @@ local BUILDERS: { [string]: (spot: BasePart, parent: Instance) -> () } = {
 	Rack = function(spot, parent)
 		EquipmentService.createRack(str(spot, "ItemId"), spot.CFrame, parent)
 	end,
+	ArmorChest = function(spot, parent)
+		EquipmentService.createArmorChest(spot.CFrame, parent)
+	end,
 }
 
 local function build(spot: Instance)
@@ -82,6 +85,26 @@ function WorldService.Start()
 		task.spawn(build, spot)
 	end
 	CollectionService:GetInstanceAddedSignal(Structures.SpotTag):Connect(build)
+
+	-- Baú de armaduras de teste: se o mapa não tem o marcador ArmorChest, fica ao lado da fileira de suportes
+	local racks = {}
+	for _, spot in CollectionService:GetTagged(Structures.SpotTag) do
+		local kind = spot:GetAttribute("Kind")
+		if kind == "ArmorChest" then
+			return
+		elseif kind == "Rack" and spot:IsA("BasePart") and spot.Parent then
+			table.insert(racks, spot)
+		end
+	end
+	if #racks >= 2 then
+		table.sort(racks, function(a, b)
+			return a.Position.Z < b.Position.Z
+		end)
+		local step = racks[2].Position - racks[1].Position
+		if step.Magnitude > 0 then
+			EquipmentService.createArmorChest(racks[1].CFrame - step.Unit * 4.5, racks[1].Parent :: Instance)
+		end
+	end
 end
 
 return WorldService

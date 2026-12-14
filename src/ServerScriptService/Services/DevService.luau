@@ -49,6 +49,9 @@ function DevService.Start()
 	local equip = Instance.new("BindableFunction")
 	equip.Name = "Equip"
 	equip.OnInvoke = function(player: Player, itemId: string)
+		if itemId ~= "" and not EquipmentService.owns(player, itemId) then
+			EquipmentService.give(player, itemId)
+		end
 		return EquipmentService.equip(player, itemId, "MainHand")
 	end
 	equip.Parent = folder

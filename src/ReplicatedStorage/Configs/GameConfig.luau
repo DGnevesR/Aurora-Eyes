@@ -11,9 +11,11 @@ GameConfig.Data = {
 }
 
 -- Barra de golpes: 8 magias de combate (teclas 1–8) + 2 de suporte (9 e 0) — v2 do save
+-- (14/12/2026) A barra virou 5 slots: arma, escudo, 2 magias de combate e 1 de suporte (KeybindConfig).
+-- O save continua com 8 + 2 posições; só as primeiras Combat / Support valem.
 GameConfig.Hotbar = {
-	Combat = 8,
-	Support = 2,
+	Combat = 2,
+	Support = 1,
 }
 
 GameConfig.Flags = {
@@ -50,6 +52,9 @@ GameConfig.RateLimits = {
 	InscribeRune = { Max = 4, Window = 1 },
 	RedeemCode = { Max = 3, Window = 5 },
 	RequestTravel = { Max = 2, Window = 2 },
+	ToggleEquip = { Max = 4, Window = 1 },
+	SetKeybind = { Max = 6, Window = 1 },
+	EquipItem = { Max = 6, Window = 1 },
 }
 
 GameConfig.Altar = {

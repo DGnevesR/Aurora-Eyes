@@ -41,6 +41,12 @@ Keys.Remotes = {
 	RedeemCode = { Name = "RedeemCode", Kind = "RemoteFunction" },
 	-- cliente → servidor (RemoteFunction): viajar para a praça de uma região (RegionId) → (ok, msg)
 	RequestTravel = { Name = "RequestTravel", Kind = "RemoteFunction" },
+	-- cliente → servidor: empunhar/guardar o item de um slot ("MainHand"/"OffHand")
+	ToggleEquip = { Name = "ToggleEquip", Kind = "RemoteEvent" },
+	-- cliente → servidor: trocar a tecla de uma ação da barra (ação, nome do KeyCode)
+	SetKeybind = { Name = "SetKeybind", Kind = "RemoteEvent" },
+	-- cliente → servidor: equipar um item do Arsenal (ItemId) ou tirar o de um slot ("", Slot)
+	EquipItem = { Name = "EquipItem", Kind = "RemoteEvent" },
 }
 
 -- Atributos replicados no objeto Player (o servidor escreve; o cliente só lê)
@@ -61,14 +67,21 @@ Keys.Attr = {
 	InCombat = "InCombat",
 	AtAltar = "AtAltar", -- nome do Altar onde o jogador está descansando ("" se nenhum)
 	MainHand = "MainHand", -- ItemId da arma principal equipada ("" = punhos)
-	OffHand = "OffHand",
+	OffHand = "OffHand", -- item segurado na mão esquerda ("" = nada ou guardado)
+	EquippedMain = "EquippedMain", -- ItemId equipado na mão principal, mesmo guardado nas costas
+	EquippedOff = "EquippedOff",
+	Arsenal = "Arsenal", -- JSON { ItemId: quantidade } das armas e armaduras do jogador
+	Equipment = "Equipment", -- JSON { Slot: ItemId } do que está equipado
+	Defense = "Defense", -- Armadura total (soma das peças)
+	Coroas = "Coroas", -- Coroas de Prata
+	Keybinds = "Keybinds", -- "Weapon=One;Shield=Two;..." (KeybindConfig)
 	Blocking = "Blocking",
 	Sprinting = "Sprinting",
 	StatPrefix = "Stat_", -- Stat_Vigor, Stat_Forca, ...
 	-- Magia (Fase 3)
 	Spells = "Spells", -- magias desbloqueadas, separadas por vírgula
 	HotbarCombat = "HotbarCombat", -- GameConfig.Hotbar.Combat Ids separados por vírgula ("" = vazio)
-	HotbarSupport = "HotbarSupport", -- 2 Ids
+	HotbarSupport = "HotbarSupport", -- Ids de suporte
 	RankPrefix = "Rank_", -- Rank_Fogo = 1..5
 	MasteryPrefix = "Mastery_", -- Mastery_Fogo = maestria atual
 	TrialEndsAt = "TrialEndsAt", -- workspace:GetServerTimeNow() do fim da Provação (0 = nenhuma)

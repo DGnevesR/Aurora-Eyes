@@ -37,7 +37,8 @@ local Template = {
 
 	-- Itens (Fases 4 e 8)
 	Inventory = {} :: { [string]: number }, -- ItemId → quantidade (consumíveis/materiais)
-	Equipment = {} :: { [string]: string }, -- Slot → ItemUid
+	Equipment = {} :: { [string]: string }, -- Slot → ItemId equipado
+	Arsenal = {} :: { [string]: number }, -- armas e armaduras que o jogador tem: ItemId → quantidade (14/12/2026)
 	Coroas = 0, -- Coroas de Prata
 
 	-- Mundo e história (Fases 5 e 6)
@@ -55,6 +56,7 @@ local Template = {
 		MusicVolume = 0.7,
 		Sensitivity = 1,
 		CameraShake = true,
+		Keybinds = {} :: { [string]: string }, -- ação da barra → nome do KeyCode (KeybindConfig; vazio = padrão)
 	},
 }
 

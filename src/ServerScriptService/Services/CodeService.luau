@@ -12,6 +12,7 @@ local CodeConfig = require(ReplicatedStorage.Configs.CodeConfig)
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
 local RuneConfig = require(ReplicatedStorage.Configs.RuneConfig)
 local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
+local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 local StatsConfig = require(ReplicatedStorage.Configs.StatsConfig)
 local SupportConfig = require(ReplicatedStorage.Configs.SupportConfig)
 
@@ -22,6 +23,7 @@ local StatsService = require(Services.StatsService)
 local SpellService = require(Services.SpellService)
 local InventoryService = require(Services.InventoryService)
 local RuneService = require(Services.RuneService)
+local EquipmentService = require(Services.EquipmentService)
 
 local CodeService = {}
 
@@ -56,6 +58,7 @@ local function apply(player: Player, reward: CodeConfig.Reward)
 	end
 	if reward.Coroas then
 		data.Coroas += reward.Coroas
+		player:SetAttribute(Keys.Attr.Coroas, data.Coroas)
 	end
 	if reward.MaterialAmount then
 		for id in RuneConfig.Materials do
@@ -84,6 +87,13 @@ local function apply(player: Player, reward: CodeConfig.Reward)
 	end
 	if reward.Flight then
 		player:SetAttribute(Keys.Attr.CanFly, true)
+	end
+	if reward.AllEquipment then
+		for itemId in ItemConfig.Items do
+			if not EquipmentService.owns(player, itemId) then
+				EquipmentService.give(player, itemId)
+			end
+		end
 	end
 end
 

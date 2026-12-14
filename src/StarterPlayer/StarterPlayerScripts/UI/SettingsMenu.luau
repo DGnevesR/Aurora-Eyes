@@ -1,14 +1,18 @@
 --!strict
 -- SettingsMenu — aba lateral (borda direita) com o menu de Configurações. Por enquanto tem o
--- campo de Código: o texto vai para o servidor (RedeemCode), que decide tudo.
+-- campo de Código (o texto vai para o servidor, RedeemCode, que decide tudo) e as teclas dos
+-- 5 slots da barra (Controllers/Keybinds → servidor valida e salva).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local CodeConfig = require(ReplicatedStorage.Configs.CodeConfig)
+local KeybindConfig = require(ReplicatedStorage.Configs.KeybindConfig)
+local Keybinds = require(script.Parent.Parent.Controllers.Keybinds)
 local Theme = require(script.Parent.Theme)
 local Notifications = require(script.Parent.Notifications)
 
@@ -16,6 +20,7 @@ local SettingsMenu = {}
 
 local PANEL_WIDTH = 260
 local TAB_WIDTH = 36
+local PANEL_HEIGHT = 460
 
 local open = false
 local toggleFn: (() -> ())? = nil
@@ -44,7 +49,7 @@ function SettingsMenu.Start()
 	slider.Name = "Slider"
 	slider.BackgroundTransparency = 1
 	slider.AnchorPoint = Vector2.new(0, 0.5)
-	slider.Size = UDim2.fromOffset(TAB_WIDTH + PANEL_WIDTH, 220)
+	slider.Size = UDim2.fromOffset(TAB_WIDTH + PANEL_WIDTH, PANEL_HEIGHT)
 	local closedPos = UDim2.new(1, -TAB_WIDTH, 0.5, 0)
 	local openPos = UDim2.new(1, -(TAB_WIDTH + PANEL_WIDTH), 0.5, 0)
 	slider.Position = closedPos
@@ -61,7 +66,7 @@ function SettingsMenu.Start()
 
 	local panel = Theme.panel({
 		Name = "Panel",
-		Size = UDim2.fromOffset(PANEL_WIDTH - 6, 220),
+		Size = UDim2.fromOffset(PANEL_WIDTH - 6, PANEL_HEIGHT),
 		Position = UDim2.fromOffset(TAB_WIDTH + 6, 0),
 	})
 	panel.Parent = slider
@@ -122,14 +127,87 @@ function SettingsMenu.Start()
 	})
 	result.Parent = panel
 
+	-- Teclas da barra: clicar no botão e apertar a tecla nova (Esc cancela)
+	Theme.label({
+		Position = UDim2.fromOffset(0, 206),
+		Size = UDim2.new(1, 0, 0, 18),
+		Font = Theme.FontBold,
+		TextColor3 = Theme.Colors.TextDim,
+		Text = "Teclas da barra",
+	}).Parent = panel
+
+	local capturing: string? = nil
+	local keyButtons: { [string]: TextButton } = {}
+	local function refreshKeys()
+		for action, b in keyButtons do
+			b.Text = if capturing == action then "aperte..." else Keybinds.label(action)
+		end
+	end
+	for i, action in KeybindConfig.Actions do
+		local y = 230 + (i - 1) * 36
+		Theme.label({
+			Position = UDim2.fromOffset(0, y),
+			Size = UDim2.new(1, -96, 0, 30),
+			Text = KeybindConfig.Labels[action],
+		}).Parent = panel
+		local b = Theme.button({
+			Name = "Tecla_" .. action,
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 0, 0, y),
+			Size = UDim2.fromOffset(88, 30),
+			Text = "",
+		})
+		b.Parent = panel
+		keyButtons[action] = b
+		b.Activated:Connect(function()
+			box:ReleaseFocus()
+			capturing = if capturing == action then nil else action
+			refreshKeys()
+		end)
+	end
+	local reset = Theme.button({
+		Name = "PadraoTeclas",
+		Position = UDim2.fromOffset(0, 230 + #KeybindConfig.Actions * 36 + 4),
+		Size = UDim2.new(1, 0, 0, 30),
+		Text = "Restaurar teclas padrão",
+	})
+	reset.Parent = panel
+	reset.Activated:Connect(function()
+		capturing = nil
+		for _, action in KeybindConfig.Actions do
+			local code = (Enum.KeyCode :: any)[KeybindConfig.Defaults[action]]
+			if Keybinds.get(action) ~= code then
+				Keybinds.request(action, code)
+			end
+		end
+		refreshKeys()
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		local action = capturing
+		if not action or input.UserInputType ~= Enum.UserInputType.Keyboard then
+			return
+		end
+		capturing = nil
+		if input.KeyCode == Enum.KeyCode.Escape then
+			refreshKeys()
+			return
+		end
+		if Keybinds.isAllowed(input.KeyCode) then
+			Keybinds.request(action, input.KeyCode)
+		else
+			Notifications.show("Essa tecla já é usada pelo jogo. Escolha outra.", "warn")
+		end
+		refreshKeys()
+	end)
+	Keybinds.Changed:Connect(refreshKeys)
+	refreshKeys()
+
 	toggleFn = function()
 		open = not open
 		TweenService:Create(slider, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {
 			Position = if open then openPos else closedPos,
 		}):Play()
-		if open then
-			box:CaptureFocus()
-		else
+		if not open then
 			box:ReleaseFocus()
 		end
 	end

@@ -20,6 +20,7 @@ export type Reward = {
 	MaxElements: boolean?, -- todos os elementos no rank máximo
 	MaxAttributes: boolean?, -- todos os atributos no valor máximo
 	Flight: boolean?, -- libera o voo (tecla F) até sair do jogo
+	AllEquipment: boolean?, -- uma unidade de cada arma, escudo, armadura e acessório (Arsenal)
 }
 
 -- Chave = código em minúsculas
@@ -34,6 +35,7 @@ CodeConfig.Codes = {
 		MaxElements = true,
 		MaxAttributes = true,
 		Flight = true,
+		AllEquipment = true,
 	},
 } :: { [string]: Reward }
 

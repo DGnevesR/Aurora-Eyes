@@ -24,6 +24,7 @@ local ORDER = {
 	"AltarService",
 	"DummyService",
 	"EquipmentService",
+	"KeybindService",
 	"CombatService",
 	"SpellService",
 	"TrialService",

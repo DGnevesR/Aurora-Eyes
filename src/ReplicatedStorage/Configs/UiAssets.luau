@@ -12,7 +12,7 @@ return {
 		Aba = id(113894711866579),
 		AbaAtiva = id(80443950398073),
 		Barra = id(100018719673222),
-		Bussola = id(84330283353736),
+		Bussola = id(103100738247704), -- aro fiel à referência (14/12/2026); antigo: 84330283353736
 		Cartao = id(98507439430569),
 		Faixa = id(70622163135275),
 		FaixaPequena = id(99107739525279),

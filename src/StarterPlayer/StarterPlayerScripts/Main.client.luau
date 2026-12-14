@@ -25,6 +25,7 @@ local ORDER: { Instance } = {
 	Controllers:WaitForChild("SpellState"),
 	UI:WaitForChild("Hotbar"),
 	UI:WaitForChild("Grimoire"),
+	UI:WaitForChild("InventoryMenu"),
 	UI:WaitForChild("InscriptionMenu"),
 	UI:WaitForChild("LoreReader"),
 	UI:WaitForChild("SettingsMenu"),

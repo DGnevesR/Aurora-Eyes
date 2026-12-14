@@ -1,8 +1,10 @@
 --!strict
--- Hotbar — "Inventário de Magia": faixa ornamentada + slots quadrados de bronze com o ícone pintado da
--- magia (atlas UI/Skin) e a tecla embaixo: 8 de combate (1–8) e 2 de suporte (9 e 0). Recarga visível,
--- aviso de mana insuficiente e o slot piscando quando a magia não sai.
--- No celular, tocar no slot lança a magia (HUD.Actions.CastSlot).
+-- Hotbar — "Inventário": faixa ornamentada + 5 slots quadrados de bronze com a tecla embaixo:
+--   Arma e Escudo (o item equipado num ViewportFrame; apagado quando guardado nas costas),
+--   Magia 1 e Magia 2 (combate) e Magia de suporte (ícone pintado do atlas UI/Skin).
+-- As teclas são as escolhidas nas Configurações (Controllers/Keybinds). Recarga visível, aviso de
+-- mana insuficiente e o slot piscando quando a magia não sai.
+-- No celular, tocar no slot faz a mesma coisa que a tecla (Hotbar.OnSlot → InputController).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,11 +13,14 @@ local TweenService = game:GetService("TweenService")
 
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
+local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
+local Keybinds = require(script.Parent.Parent.Controllers.Keybinds)
 local SpellState = require(script.Parent.Parent.Controllers.SpellState)
 local HUD = require(script.Parent.HUD)
 local Skin = require(script.Parent.Skin)
+local ItemIcon = require(script.Parent.ItemIcon)
 
 local player = Players.LocalPlayer
 local A = Keys.Attr
@@ -26,30 +31,34 @@ local SLOT = 66 -- lado do slot
 local GAP = 6
 local NORMAL = Color3.new(1, 1, 1)
 
--- Chamado ao tocar num slot (o InputController liga ao SpellController)
+-- Chamado ao tocar num slot (o InputController liga ao SpellController / ToggleEquip)
+-- kind: "Weapon" | "Shield" | "Combat" | "Support"
 Hotbar.OnSlot = nil :: ((kind: string, slot: number) -> ())?
 
 type Slot = {
 	kind: string,
 	index: number,
+	action: string, -- ação do KeybindConfig ("Weapon", "Spell1"...)
 	frame: ImageButton,
 	icon: ImageLabel,
+	view: ViewportFrame?,
 	cooldown: Frame,
 	cdText: TextLabel,
+	keyText: TextLabel,
 	id: string,
 }
 
 local slots: { Slot } = {}
 
-local function makeSlot(parent: Instance, kind: string, index: number, key: number, order: number): Slot
+local function makeSlot(parent: Instance, kind: string, index: number, action: string, order: number): Slot
 	local holder = Instance.new("Frame")
-	holder.Name = kind .. index
+	holder.Name = action
 	holder.BackgroundTransparency = 1
 	holder.Size = UDim2.fromOffset(SLOT, SLOT + 18)
 	holder.LayoutOrder = order
 	holder.Parent = parent
 
-	-- ícone por baixo, moldura de bronze por cima
+	-- ícone (ou item 3D) por baixo, moldura de bronze por cima
 	local icon = Skin.icon("", {
 		Name = "Icone",
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -59,6 +68,22 @@ local function makeSlot(parent: Instance, kind: string, index: number, key: numb
 		BackgroundTransparency = 0.15,
 	})
 	icon.Parent = holder
+
+	local view: ViewportFrame? = nil
+	if kind == "Weapon" or kind == "Shield" then
+		view = ItemIcon.view(icon)
+		-- slot vazio: o nome do que vai ali, bem apagado
+		Skin.text({
+			Name = "Vazio",
+			Size = UDim2.fromScale(1, 1),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			FontFace = Skin.BodyBold,
+			TextSize = 11,
+			TextTransparency = 0.45,
+			Text = if kind == "Weapon" then "Arma" else "Escudo",
+		}, true).Parent = icon
+	end
+
 	local cooldown = Instance.new("Frame")
 	cooldown.Name = "Recarga"
 	cooldown.AnchorPoint = Vector2.new(0, 1)
@@ -80,24 +105,72 @@ local function makeSlot(parent: Instance, kind: string, index: number, key: numb
 		Text = "",
 	}, true)
 	cdText.Parent = frame
-	Skin.text({
+	local keyText = Skin.text({
 		Name = "Tecla",
 		Position = UDim2.fromOffset(0, SLOT),
 		Size = UDim2.new(1, 0, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Center,
 		FontFace = Skin.BodyBold,
 		TextSize = 13,
-		TextColor3 = if kind == "Support" then Color3.fromRGB(150, 235, 200) else Skin.Colors.Gold,
-		Text = `[{key % 10}]`, -- a 10ª tecla é o "0"
-	}, true).Parent = holder
+		TextColor3 = if kind == "Support" then Color3.fromRGB(150, 235, 200)
+			elseif kind == "Combat" then Skin.Colors.Gold
+			else Skin.Colors.Cream,
+		Text = "",
+	}, true)
+	keyText.Parent = holder
 
-	local slot: Slot = { kind = kind, index = index, frame = frame, icon = icon, cooldown = cooldown, cdText = cdText, id = "" }
+	local slot: Slot = {
+		kind = kind,
+		index = index,
+		action = action,
+		frame = frame,
+		icon = icon,
+		view = view,
+		cooldown = cooldown,
+		cdText = cdText,
+		keyText = keyText,
+		id = "",
+	}
 	frame.Activated:Connect(function()
 		if Hotbar.OnSlot then
 			Hotbar.OnSlot(kind, index)
 		end
 	end)
 	return slot
+end
+
+local function showItem(view: ViewportFrame, itemId: string)
+	ItemIcon.show(view, itemId)
+end
+
+local function refreshKeys()
+	for _, slot in slots do
+		slot.keyText.Text = `[{Keybinds.label(slot.action)}]`
+	end
+end
+
+local function refreshEquipment()
+	for _, slot in slots do
+		local view = slot.view
+		if not view then
+			continue
+		end
+		local equipped = player:GetAttribute(if slot.kind == "Weapon" then A.EquippedMain else A.EquippedOff)
+		local held = player:GetAttribute(if slot.kind == "Weapon" then A.MainHand else A.OffHand)
+		local id = if type(equipped) == "string" then equipped else ""
+		if id ~= slot.id then
+			slot.id = id
+			showItem(view, id)
+		end
+		local empty = slot.icon:FindFirstChild("Vazio")
+		if empty and empty:IsA("TextLabel") then
+			empty.Visible = id == ""
+		end
+		-- guardado nas costas: item apagado
+		local sheathed = id ~= "" and held ~= id
+		view.ImageTransparency = if sheathed then 0.55 else 0
+		view.ImageColor3 = if sheathed then Color3.fromRGB(120, 120, 130) else NORMAL
+	end
 end
 
 local function refresh()
@@ -109,7 +182,11 @@ local function refresh()
 		HUD.setEmblemColor(firstElement.Color)
 	end
 	for _, slot in slots do
-		local id = bars[slot.kind][slot.index] or ""
+		local bar = (bars :: any)[slot.kind]
+		if not bar then
+			continue
+		end
+		local id = bar[slot.index] or ""
 		slot.id = id
 		Skin.setIcon(slot.icon, if id ~= "" then "S_" .. id else "")
 		slot.icon.ImageTransparency = if id ~= "" and not SpellState.usable(id) then 0.6 else 0
@@ -132,11 +209,14 @@ local function manaCost(id: string): number
 	return if support then SpellMath.manaCost(support.Mana, reduction) else 0
 end
 
--- Recarga e mana a cada quadro
+-- Recarga e mana a cada quadro (só nos slots de magia)
 local function update()
 	local mana = player:GetAttribute(A.Mana)
 	local m = if type(mana) == "number" then mana else 0
 	for _, slot in slots do
+		if slot.view then
+			continue
+		end
 		if slot.id == "" then
 			slot.cooldown.Size = UDim2.fromScale(1, 0)
 			slot.cdText.Text = ""
@@ -159,6 +239,14 @@ local function flash(kind: string, index: number)
 	end
 end
 
+local function spacer(parent: Instance, order: number)
+	local gap = Instance.new("Frame")
+	gap.Size = UDim2.fromOffset(10, SLOT)
+	gap.BackgroundTransparency = 1
+	gap.LayoutOrder = order
+	gap.Parent = parent
+end
+
 function Hotbar.Start()
 	local screen = Instance.new("ScreenGui")
 	screen.Name = "Hotbar"
@@ -167,7 +255,8 @@ function Hotbar.Start()
 	screen.Parent = player:WaitForChild("PlayerGui")
 
 	local nCombat, nSupport = GameConfig.Hotbar.Combat, GameConfig.Hotbar.Support
-	local width = (nCombat + nSupport) * (SLOT + GAP) + 18
+	local count = 2 + nCombat + nSupport
+	local width = math.max(count * (SLOT + GAP) + 2 * 10 + 18, 320)
 	local root = Instance.new("Frame")
 	root.Name = "Inventario"
 	root.AnchorPoint = Vector2.new(0.5, 1)
@@ -191,7 +280,7 @@ function Hotbar.Start()
 	local banner = Skin.image("FaixaPequena", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
-		Size = UDim2.fromOffset(300, 44),
+		Size = UDim2.fromOffset(260, 44),
 	})
 	banner.Parent = root
 	Skin.text({
@@ -200,7 +289,7 @@ function Hotbar.Start()
 		FontFace = Skin.Title,
 		TextSize = 15,
 		TextColor3 = Skin.Colors.Gold,
-		Text = "INVENTÁRIO DE MAGIA",
+		Text = "INVENTÁRIO",
 	}, true).Parent = banner
 
 	local bar = Instance.new("Frame")
@@ -217,21 +306,31 @@ function Hotbar.Start()
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = bar
 
-	for i = 1, nCombat do
-		table.insert(slots, makeSlot(bar, "Combat", i, i, i))
+	local order = 0
+	local function nextOrder(): number
+		order += 1
+		return order
 	end
-	local gap = Instance.new("Frame")
-	gap.Size = UDim2.fromOffset(10, SLOT)
-	gap.BackgroundTransparency = 1
-	gap.LayoutOrder = nCombat + 1
-	gap.Parent = bar
+	table.insert(slots, makeSlot(bar, "Weapon", 1, "Weapon", nextOrder()))
+	table.insert(slots, makeSlot(bar, "Shield", 1, "Shield", nextOrder()))
+	spacer(bar, nextOrder())
+	for i = 1, nCombat do
+		table.insert(slots, makeSlot(bar, "Combat", i, `Spell{i}`, nextOrder()))
+	end
+	spacer(bar, nextOrder())
 	for i = 1, nSupport do
-		table.insert(slots, makeSlot(bar, "Support", i, nCombat + i, nCombat + 1 + i))
+		table.insert(slots, makeSlot(bar, "Support", i, `Support{i}`, nextOrder()))
 	end
 
 	refresh()
+	refreshKeys()
+	refreshEquipment()
 	SpellState.Changed:Connect(refresh)
 	SpellState.Failed:Connect(flash)
+	Keybinds.Changed:Connect(refreshKeys)
+	for _, attr in { A.EquippedMain, A.EquippedOff, A.MainHand, A.OffHand } do
+		player:GetAttributeChangedSignal(attr):Connect(refreshEquipment)
+	end
 	RunService.RenderStepped:Connect(update)
 end
 

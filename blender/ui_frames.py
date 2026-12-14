@@ -255,6 +255,110 @@ def bussola():
     return 1024, 1024
 
 
+def _stone(name="Pedra"):
+    """Pedra cinza com manchas de musgo (aro de fora do minimapa)."""
+    return U.metal(name, rgb(38, 40, 36), rgb(96, 94, 84), rough=0.85, bump=0.8, scale=5.0, metallic=0.0)
+
+
+def _rust_bronze(name="BronzeGasto"):
+    return U.metal(name, rgb(52, 32, 18), rgb(116, 72, 38), rough=0.6, bump=0.55, scale=7.0, metallic=0.6)
+
+
+def bussola_fiel():
+    """Aro do minimapa 1024×1024, fiel à referência de 14/12/2026: borda de pedra com musgo, faixa de
+    bronze gasto com runas gravadas, régua de graus por dentro, 8 braçadeiras de ferro com rebites,
+    escudo N com gárgula e volutas, placas sextavadas E/O e escudo S.
+    Miolo transparente até o raio 3,90 (390 px de 512 → 0,762 do raio; Minimap.luau usa esse número)."""
+    m = _mats()
+    stone = _stone()
+    rust = _rust_bronze()
+    dark = U.metal("FerroEsc", rgb(22, 26, 26), rgb(52, 58, 56), rough=0.6, bump=0.4, metallic=0.6)
+    pale = U.metal("Gravura", rgb(176, 168, 140), rgb(222, 212, 182), rough=0.7, bump=0.1, metallic=0.0)
+    moss = U.metal("Musgo", rgb(28, 44, 22), rgb(62, 86, 38), rough=0.95, bump=0.9, scale=14.0, metallic=0.0)
+
+    U.ring("Labio", 0, 0, 4.02, 3.90, 0.16, dark, n=256, bev=0.02)
+    U.ring("Regua", 0, 0, 4.24, 4.0, 0.12, dark, n=256, bev=0.01)
+    # régua: traço a cada 2°, mais longo a cada 10°
+    for i in range(180):
+        a = math.radians(i * 2)
+        long_ = i % 5 == 0
+        r0, r1 = 4.03, 4.03 + (0.13 if long_ else 0.07)
+        w = 0.022 if long_ else 0.012
+        ca, sa = math.cos(a), math.sin(a)
+        nx, ny = -sa * w, ca * w
+        pts = [(ca * r0 - nx, sa * r0 - ny), (ca * r1 - nx, sa * r1 - ny), (ca * r1 + nx, sa * r1 + ny), (ca * r0 + nx, sa * r0 + ny)]
+        U.prism("Traco", pts, 0.01, 0.12, pale, 0.0)
+    U.ring("Filete", 0, 0, 4.29, 4.23, 0.15, m["bronze"], n=256, bev=0.008)
+    U.ring("Faixa", 0, 0, 4.64, 4.28, 0.14, rust, n=256, bev=0.02)
+    U.ring("Pedra", 0, 0, 4.86, 4.6, 0.24, stone, n=256, bev=0.05)
+    # tufos de musgo na pedra
+    for i in range(22):
+        a = math.radians(i * 16.4 + 7)
+        if min(abs(((math.degrees(a)) % 90) - 0), abs(((math.degrees(a)) % 90) - 90)) < 12:
+            continue
+        r = 4.74 + 0.05 * math.sin(i * 3.1)
+        o = U.prism("Musgo", [(x * 2.2, y * 0.7) for x, y in U.circle_pts(0, 0, 0.05 + 0.03 * (i % 3), 10)], 0.02, 0.24, moss, 0.015)
+        o.location = (math.cos(a) * r, math.sin(a) * r, 0)
+        o.rotation_euler = (0, 0, a - math.pi / 2)
+
+    # runas gravadas na faixa
+    runes = "ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ"
+    k = 0
+    for i in range(80):
+        a = math.pi / 2 - 2 * math.pi * i / 80
+        deg = (i * 4.5) % 90
+        if deg < 13 or deg > 77:
+            continue  # espaço das placas
+        if any(abs(((i * 4.5 - c) + 180) % 360 - 180) < 5 for c in (30, 60, 120, 150, 210, 240, 300, 330)):
+            continue  # espaço das braçadeiras
+        o = U.text("Runa", runes[k % len(runes)], 0.3, math.cos(a) * 4.46, math.sin(a) * 4.46, pale, 0.012, 0.14,
+                   font=U.FONT_RUNES)
+        o.rotation_euler = (0, 0, a - math.pi / 2)
+        k += 1
+
+    # 8 braçadeiras de ferro (ao lado de cada placa)
+    for deg in (30, 60, 120, 150, 210, 240, 300, 330):
+        a = math.radians(deg)
+        cx, cy = math.cos(a) * 4.5, math.sin(a) * 4.5
+        for nm, w, h, d, z, mat, bv in (("BracB", 0.5, 0.92, 0.06, 0.2, dark, 0.02), ("Bracadeira", 0.42, 0.84, 0.08, 0.24, m["iron"], 0.025)):
+            o = U.prism(nm, U.rect_pts(0, 0, w, h, 0.06), d, z, mat, bv)
+            o.location = (cx, cy, 0)
+            o.rotation_euler = (0, 0, a - math.pi / 2)
+        for dr in (-0.27, 0.27):
+            U.stud("Reb", math.cos(a) * (4.5 + dr), math.sin(a) * (4.5 + dr), 0.065, m["iron"], 0.32)
+
+    def plaque(name, outer, inner, cx, cy, letter):
+        U.prism(name + "Sombra", [(cx + x * 1.06, cy + y * 1.06) for x, y in outer], 0.04, 0.2, dark, 0.01)
+        U.prism(name + "B", [(cx + x, cy + y) for x, y in outer], 0.1, 0.24, m["bronze"], 0.03)
+        U.prism(name + "F", [(cx + x, cy + y) for x, y in inner], 0.05, 0.34, rust, 0.015)
+        U.text("Letra", letter, 0.7, cx, cy - 0.03, m["gold"], 0.07, 0.39)
+
+    def shield(w, h, down=True):
+        s = -1 if down else 1
+        return [(-w / 2, -s * h / 2), (w / 2, -s * h / 2), (w / 2, s * h * 0.12), (0, s * h / 2), (-w / 2, s * h * 0.12)]
+
+    def hexa(w, h):
+        return [(-w / 2, 0), (-w / 2 + h * 0.36, h / 2), (w / 2 - h * 0.36, h / 2), (w / 2, 0), (w / 2 - h * 0.36, -h / 2), (-w / 2 + h * 0.36, -h / 2)]
+
+    # N: escudo com gárgula e volutas
+    ncx, ncy = 0, 4.26
+    plaque("EscudoN", shield(1.18, 1.2), shield(0.94, 0.96), ncx, ncy, "N")
+    # gárgula: cabeça com chifres e asas abertas em cima do escudo
+    U.prism("GargCab", U.circle_pts(ncx, ncy + 0.6, 0.14, 12), 0.08, 0.3, m["bronze"], 0.02)
+    for sx in (-1, 1):
+        U.prism("GargChifre", [(ncx + sx * 0.06, ncy + 0.68), (ncx + sx * 0.2, ncy + 0.86), (ncx + sx * 0.14, ncy + 0.66)], 0.06, 0.32, m["bronze"], 0.01)
+        U.prism("GargAsa", [(ncx + sx * 0.1, ncy + 0.58), (ncx + sx * 0.46, ncy + 0.74), (ncx + sx * 0.4, ncy + 0.6),
+                             (ncx + sx * 0.5, ncy + 0.56), (ncx + sx * 0.36, ncy + 0.5), (ncx + sx * 0.12, ncy + 0.5)], 0.05, 0.28, m["iron"], 0.012)
+        U.stud("GargOlho", ncx + sx * 0.05, ncy + 0.61, 0.025, U.emit("OlhoG", rgb(255, 150, 60), 2.0), 0.38)
+        sp = U.spiral(ncx + sx * 0.78, ncy + 0.2, 0.03, 0.2, 1.4, a0=math.pi * (0 if sx > 0 else 1), sign=-sx)
+        U.sweep2d("Voluta", list(reversed(sp)) + [(ncx + sx * 0.5, ncy + 0.32)], lambda t: 0.03 + 0.05 * t, 0.06, m["bronze"], 0.26, 0.01)
+    # S: escudo apontando para baixo; E/O: placas sextavadas
+    plaque("EscudoS", shield(1.18, 1.2, False), shield(0.94, 0.96, False), 0, -4.3, "S")
+    plaque("PlacaE", hexa(1.36, 1.0), hexa(1.1, 0.8), 4.38, 0, "E")
+    plaque("PlacaO", hexa(1.36, 1.0), hexa(1.1, 0.8), -4.38, 0, "O")
+    return 1024, 1024
+
+
 BUILDERS = {
     "Moldura": moldura,
     "Pergaminho": pergaminho,
@@ -269,7 +373,7 @@ BUILDERS = {
     "Slot": slot,
     "Fechar": fechar,
     "Faixa": faixa,
-    "Bussola": bussola,
+    "Bussola": bussola_fiel,  # a antiga (bussola) fica para referência
 }
 
 

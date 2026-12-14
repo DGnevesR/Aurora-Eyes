@@ -253,7 +253,7 @@ local HANDLERS: { [string]: (player: Player, state: State, arg: any) -> () } = {
 }
 
 -- Defesa ativa de jogadores: esquiva (i-frames), aparar, bloquear, quebra de guarda
-local function incoming(player: Player, info: DamageService.DamageInfo): DamageService.Incoming
+local function defend(player: Player, info: DamageService.DamageInfo): DamageService.Incoming
 	local state = states[player]
 	local _, _, root = rootOf(player)
 	if not state or not root then
@@ -273,7 +273,9 @@ local function incoming(player: Player, info: DamageService.DamageInfo): DamageS
 				fx(player, "Parry")
 				return { Mult = 0, Outcome = "Parried" }
 			end
-			local cost = StatsConfig.Costs.BlockBase + info.Amount * StatsConfig.Costs.BlockDamageFraction
+			local shield = EquipmentService.getShield(player) -- escudo na mão: bloqueia mais e cansa menos
+			local cost = (StatsConfig.Costs.BlockBase + info.Amount * StatsConfig.Costs.BlockDamageFraction)
+				* (if shield then shield.ShieldStaminaMult or 1 else 1)
 			if info.Heavy or not StatsService.spendStamina(player, cost) then
 				setBlocking(player, state, false)
 				state.stunnedUntil = now + CombatConfig.Block.GuardBreakStun
@@ -281,11 +283,21 @@ local function incoming(player: Player, info: DamageService.DamageInfo): DamageS
 				return { Mult = 1, Outcome = "GuardBroken" }
 			end
 			fx(player, "Blocked")
-			return { Mult = 1 - CombatConfig.Block.DamageReduction, Outcome = "Blocked" }
+			local reduction = if shield then shield.ShieldBlock or CombatConfig.Block.DamageReduction else CombatConfig.Block.DamageReduction
+			return { Mult = 1 - reduction, Outcome = "Blocked" }
 		end
 	end
 	fx(player, "Hurt")
 	return { Mult = 1 }
+end
+
+-- Defesa ativa + armadura (a armadura só reduz dano físico)
+local function incoming(player: Player, info: DamageService.DamageInfo): DamageService.Incoming
+	local result = defend(player, info)
+	if info.Type == "Fisico" and result.Mult > 0 then
+		result.Mult *= EquipmentService.armorMult(player)
+	end
+	return result
 end
 
 -- Para testes no Studio (DevService) e futuros inimigos

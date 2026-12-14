@@ -17,7 +17,9 @@ local Skin = require(script.Parent.Skin)
 local Minimap = {}
 
 local SIZE = 236 -- lado do aro
-local DISC = math.floor(SIZE * 0.81) -- miolo do aro (Bussola.png é vazada até 0,805 do raio)
+local DISC = math.floor(SIZE * 0.77) -- miolo do aro (Bussola.png é vazada até 0,762 do raio)
+local GRID = 8 -- divisões da grade tracejada sobre o mapa
+local DASH, GAP = 5, 4 -- tracejado da grade, em pixels
 local MARK = 22 -- lado dos marcadores
 local MAP = UiAssets.Map
 
@@ -87,6 +89,36 @@ function Minimap.Start()
 	vignette.Color = Color3.new(0, 0, 0)
 	vignette.Transparency = 0.5
 	vignette.Parent = disc
+
+	-- grade tracejada (linhas horizontais e verticais), recortada no círculo do disco
+	local grid = Instance.new("Folder")
+	grid.Name = "Grade"
+	grid.Parent = disc
+	local r = DISC / 2
+	for i = 1, GRID - 1 do
+		local d = -r + DISC * i / GRID -- distância da linha ao centro
+		local half = math.sqrt(math.max(r * r - d * d, 0)) - 3
+		local y = -half
+		while y < half do
+			local len = math.min(DASH, half - y)
+			for _, vertical in { false, true } do
+				local dash = Instance.new("Frame")
+				dash.BorderSizePixel = 0
+				dash.BackgroundColor3 = Color3.fromRGB(236, 228, 200)
+				dash.BackgroundTransparency = 0.5
+				dash.ZIndex = 2
+				if vertical then
+					dash.Position = UDim2.fromOffset(r + d, r + y)
+					dash.Size = UDim2.fromOffset(1, len)
+				else
+					dash.Position = UDim2.fromOffset(r + y, r + d)
+					dash.Size = UDim2.fromOffset(len, 1)
+				end
+				dash.Parent = grid
+			end
+			y += DASH + GAP
+		end
+	end
 
 	-- marcadores dos lugares
 	local markers: { [Instance]: Marker } = {}

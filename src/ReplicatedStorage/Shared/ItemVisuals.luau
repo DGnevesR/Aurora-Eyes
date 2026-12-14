@@ -73,10 +73,103 @@ local BUILDERS: { [string]: (model: Model, handle: Part, color: Color3) -> () } 
 	end,
 }
 
+-- Armaduras e acessórios provisórios (só para ícones e vitrine; no corpo entram com os modelos do Blender)
+local ARMOR: { [string]: (model: Model, handle: Part, color: Color3, metal: boolean) -> () } = {
+	Head = function(model, handle, color, metal)
+		local dome = part(model, "Cupula", Vector3.new(1.5, 1.5, 1.5), handle.CFrame * CFrame.new(0, 0.25, 0), color, if metal then Enum.Material.Metal else Enum.Material.Leather)
+		dome.Shape = Enum.PartType.Ball
+		weld(handle, dome)
+		weld(handle, part(model, "Aba", Vector3.new(1.55, 0.6, 1.55), handle.CFrame * CFrame.new(0, -0.15, 0), color, if metal then Enum.Material.Metal else Enum.Material.Leather))
+		weld(handle, part(model, "Visor", Vector3.new(0.9, 0.12, 0.1), handle.CFrame * CFrame.new(0, 0.05, -0.78), Color3.fromRGB(20, 20, 24)))
+	end,
+	Chest = function(model, handle, color, metal)
+		weld(handle, part(model, "Tronco", Vector3.new(1.8, 2, 0.9), handle.CFrame, color, if metal then Enum.Material.Metal else Enum.Material.Leather))
+		for _, x in { -1.05, 1.05 } do
+			local s = part(model, "Ombreira", Vector3.new(0.8, 0.8, 0.8), handle.CFrame * CFrame.new(x, 0.75, 0), color:Lerp(Color3.new(0, 0, 0), 0.15), Enum.Material.Metal)
+			s.Shape = Enum.PartType.Ball
+			weld(handle, s)
+		end
+		weld(handle, part(model, "Cinto", Vector3.new(1.85, 0.25, 0.95), handle.CFrame * CFrame.new(0, -0.7, 0), Color3.fromRGB(70, 46, 28), Enum.Material.Leather))
+	end,
+	Legs = function(model, handle, color, metal)
+		for _, x in { -0.45, 0.45 } do
+			weld(handle, part(model, "Perna", Vector3.new(0.75, 2, 0.8), handle.CFrame * CFrame.new(x, -0.4, 0), color, if metal then Enum.Material.Metal else Enum.Material.Leather))
+		end
+		weld(handle, part(model, "Quadril", Vector3.new(1.7, 0.5, 0.85), handle.CFrame * CFrame.new(0, 0.75, 0), color:Lerp(Color3.new(0, 0, 0), 0.1), Enum.Material.Leather))
+	end,
+	Feet = function(model, handle, color, metal)
+		for _, x in { -0.5, 0.5 } do
+			weld(handle, part(model, "Cano", Vector3.new(0.7, 1, 0.7), handle.CFrame * CFrame.new(x, 0.3, 0), color, if metal then Enum.Material.Metal else Enum.Material.Leather))
+			weld(handle, part(model, "Pe", Vector3.new(0.7, 0.4, 1.2), handle.CFrame * CFrame.new(x, -0.3, -0.25), color:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Leather))
+		end
+	end,
+	Hands = function(model, handle, color, metal)
+		for _, x in { -0.55, 0.55 } do
+			weld(handle, part(model, "Mao", Vector3.new(0.7, 0.9, 0.45), handle.CFrame * CFrame.new(x, 0, 0), color, if metal then Enum.Material.Metal else Enum.Material.Leather))
+			weld(handle, part(model, "Punho", Vector3.new(0.8, 0.4, 0.55), handle.CFrame * CFrame.new(x, -0.6, 0), color:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Leather))
+		end
+	end,
+	Cape = function(model, handle, color)
+		weld(handle, part(model, "Capa", Vector3.new(1.8, 2.6, 0.15), handle.CFrame * CFrame.new(0, -0.2, 0.2) * CFrame.Angles(math.rad(-8), 0, 0), color, Enum.Material.Fabric))
+		weld(handle, part(model, "Gola", Vector3.new(1.9, 0.3, 0.4), handle.CFrame * CFrame.new(0, 1.1, 0.15), color:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Fabric))
+	end,
+	Amulet = function(model, handle, color)
+		local chain = part(model, "Corrente", Vector3.new(0.08, 1.6, 1.6), handle.CFrame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, math.rad(90), 0), GOLD, Enum.Material.Metal)
+		chain.Shape = Enum.PartType.Cylinder
+		chain.Transparency = 0.2
+		weld(handle, chain)
+		local gem = part(model, "Gema", Vector3.new(0.6, 0.6, 0.6), handle.CFrame * CFrame.new(0, -0.35, 0), color, Enum.Material.Neon)
+		gem.Shape = Enum.PartType.Ball
+		weld(handle, gem)
+	end,
+	Ring = function(model, handle, color)
+		local band = part(model, "Aro", Vector3.new(0.3, 1.1, 1.1), handle.CFrame * CFrame.Angles(0, math.rad(90), 0), color, Enum.Material.Metal)
+		band.Shape = Enum.PartType.Cylinder
+		weld(handle, band)
+		local gem = part(model, "Pedra", Vector3.new(0.45, 0.45, 0.45), handle.CFrame * CFrame.new(0, 0.6, 0), Color3.fromRGB(200, 60, 60), Enum.Material.Neon)
+		gem.Shape = Enum.PartType.Ball
+		weld(handle, gem)
+	end,
+}
+
 local function placeholder(itemId: string): Model
 	local def = ItemConfig.Items[itemId]
 	local model = Instance.new("Model")
 	model.Name = itemId
+
+	if def and def.ShieldBlock then
+		-- Escudo: disco de madeira com aro e umbo de metal. A mão segura atrás; o disco fica de frente
+		-- (no R6 parado o Grip tem +Y para cima e -Z para a frente: a face do disco aponta para -Z)
+		local handle = part(model, "Handle", Vector3.new(0.3, 0.3, 0.3), CFrame.identity, WOOD, Enum.Material.Wood)
+		handle.Transparency = 1
+		local face = CFrame.new(0, 0.45, -0.35) * CFrame.Angles(0, math.rad(90), 0)
+		local disc = part(model, "Disco", Vector3.new(0.18, 2.4, 2.4), face, def.PlaceholderColor, Enum.Material.Wood)
+		disc.Shape = Enum.PartType.Cylinder
+		weld(handle, disc)
+		local rim = part(model, "Aro", Vector3.new(0.14, 2.56, 2.56), face * CFrame.new(-0.03, 0, 0), Color3.fromRGB(120, 118, 112), Enum.Material.Metal)
+		rim.Shape = Enum.PartType.Cylinder
+		weld(handle, rim)
+		local boss = part(model, "Umbo", Vector3.new(0.6, 0.6, 0.6), face * CFrame.new(0.12, 0, 0), GOLD, Enum.Material.Metal)
+		boss.Shape = Enum.PartType.Ball
+		weld(handle, boss)
+		local grip = Instance.new("Attachment")
+		grip.Name = "Grip"
+		grip.Parent = handle
+		model.PrimaryPart = handle
+		return model
+	end
+
+	local armor = if def then ARMOR[def.Slot] else nil
+	if def and armor then
+		local handle = part(model, "Handle", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, def.PlaceholderColor)
+		handle.Transparency = 1
+		local grip = Instance.new("Attachment")
+		grip.Name = "Grip"
+		grip.Parent = handle
+		model.PrimaryPart = handle
+		armor(model, handle, def.PlaceholderColor, def.Rarity ~= "Comum")
+		return model
+	end
 
 	if def and def.Slot == "OffHand" then
 		-- Grimório: um livro

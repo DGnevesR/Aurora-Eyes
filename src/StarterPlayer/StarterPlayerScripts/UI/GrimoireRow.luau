@@ -14,16 +14,16 @@ local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellState = require(script.Parent.Parent.Controllers.SpellState)
 local Notifications = require(script.Parent.Notifications)
 local Skin = require(script.Parent.Skin)
+local Keybinds = require(script.Parent.Parent.Controllers.Keybinds)
 
 local GrimoireRow = {}
 
 local CARD_H = 112
 local KEY = 28 -- lado do botão de tecla
 
--- Tecla de um slot: combate 1..N, suporte logo depois; a 10ª tecla é o "0"
+-- Tecla de um slot (a que o jogador escolheu nas Configurações)
 local function keyOf(kind: string, i: number): string
-	local n = if kind == "Combat" then i else GameConfig.Hotbar.Combat + i
-	return tostring(n % 10)
+	return Keybinds.label(if kind == "Combat" then `Spell{i}` else `Support{i}`)
 end
 
 local function fmt(n: number): string

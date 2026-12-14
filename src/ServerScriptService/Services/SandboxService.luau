@@ -14,7 +14,7 @@ local DummyService = require(ServerScriptService.Services.DummyService)
 local EquipmentService = require(ServerScriptService.Services.EquipmentService)
 
 -- Ordem dos suportes de armas ("" = desequipar)
-local RACK = { "", "EspadaCurta", "Espadao", "Machado", "Adagas", "Arco", "Cajado", "Grimorio", "KatanaDoOcaso", "AgulhaNoturna", "LuaDeFiligrana", "ChamaAlva", "EspinhaAbissal", "LotusCarmim" }
+local RACK = { "", "EspadaCurta", "Espadao", "Machado", "Adagas", "Arco", "Cajado", "Grimorio", "EscudoMadeira", "KatanaDoOcaso", "AgulhaNoturna", "LuaDeFiligrana", "ChamaAlva", "EspinhaAbissal", "LotusCarmim" }
 
 local SandboxService = {}
 
@@ -68,6 +68,10 @@ function SandboxService.Start()
 		local pos = Vector3.new(22, groundY(folder, 22, z), z)
 		EquipmentService.createRack(itemId, CFrame.lookAt(pos, Vector3.new(0, pos.Y, z)), folder)
 	end
+
+	-- Baú de teste: dá uma peça de cada armadura/acessório (para testar o Inventário)
+	local chestPos = Vector3.new(22, groundY(folder, 22, 6), 6)
+	EquipmentService.createArmorChest(CFrame.lookAt(chestPos, Vector3.new(0, chestPos.Y, 6)), folder)
 
 	-- Santuário Elemental de teste (aceita qualquer elemento com maestria cheia)
 	local shrinePos = Vector3.new(-24, groundY(folder, -24, -22), -22)

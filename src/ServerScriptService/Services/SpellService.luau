@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
+local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
 local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
 local SupportConfig = require(ReplicatedStorage.Configs.SupportConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
@@ -241,15 +242,15 @@ local function onCast(player: Player, kind: any, slot: any, aim: any)
 			castStaff(player, aim)
 		end
 	elseif kind == "Combat" then
-		if aimOk and Net.Validate.integer(slot, 1, #data.Hotbar.Combat) then
+		if aimOk and Net.Validate.integer(slot, 1, math.min(#data.Hotbar.Combat, GameConfig.Hotbar.Combat)) then
 			castCombat(player, data, slot, aim)
 		end
 	elseif kind == "ChargeStart" then
-		if Net.Validate.integer(slot, 1, #data.Hotbar.Combat) then
+		if Net.Validate.integer(slot, 1, math.min(#data.Hotbar.Combat, GameConfig.Hotbar.Combat)) then
 			chargeStart(player, data, slot)
 		end
 	elseif kind == "Support" then
-		if Net.Validate.integer(slot, 1, #data.Hotbar.Support) then
+		if Net.Validate.integer(slot, 1, math.min(#data.Hotbar.Support, GameConfig.Hotbar.Support)) then
 			castSupport(player, data, slot)
 		end
 	end
@@ -262,7 +263,8 @@ local function onSetHotbar(player: Player, kind: any, slot: any, id: any)
 		return
 	end
 	local bar = data.Hotbar[kind]
-	if not Net.Validate.integer(slot, 1, #bar) then
+	local visible = math.min(#bar, GameConfig.Hotbar[kind]) -- o save guarda mais posições que a barra mostra
+	if not Net.Validate.integer(slot, 1, visible) then
 		return
 	end
 	if id ~= "" then
@@ -275,7 +277,7 @@ local function onSetHotbar(player: Player, kind: any, slot: any, id: any)
 			return fail(player, "Rank")
 		end
 		for i, other in bar do
-			if other == id then
+			if other == id and i <= visible then
 				bar[i] = bar[slot] -- troca de lugar
 			end
 		end
