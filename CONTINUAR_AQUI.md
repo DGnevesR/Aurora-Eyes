@@ -1,5 +1,20 @@
 # >>> RETOMAR AQUI (2026-12-13, depois de reiniciar)
 
+## FLORA NOVA NA ILHA (2026-12-14) — FEITA, vista no Studio e no Play
+- Arvores2.fbx e Pedras2.fbx importados (ServerStorage.Arvores2 / Pedras2). WorldGen/FloraPlace.luau.all() monta
+  ServerStorage.FloraModelos (um Model por planta/pedra, pivô no chão, escala certa: o importador aumenta ~40× as árvores
+  e 100× as pedras; WorldConfig.Flora.TreeMaxSide/RockHeight) e põe workspace.Flora (Arvores, Plantas, Pedras, Colisao).
+- Pontos: blender/export_flora_points.py (mesmas regras de região/rio/estrada do build_props.vegetation, vila nova livre pelo
+  assets/Vila/layout_vila.json) → WorldGen/FloraPoints.luau (629 árvores, 1832 arbustos/gramas, 181 pedras). Para mudar a
+  distribuição: rodar o script (blender --background --factory-startup --python blender/export_flora_points.py) e FloraPlace.build().
+- Colisão: cilindro invisível por tronco (WorldConfig.Flora.TrunkRadius); pedras = MeshPart com Hull (Arco/Balanco exata).
+  IslandColliders.luau regenerado SEM a coleção Vegetacao (blender/export_colisao_sem_vegetacao.py).
+- WorldConfig.Island.UseOldVegetation = false: Generate.island() não traz mais a malha antiga Ilha_Vegetacao.
+- Folhas: SurfaceAppearance AlphaMode Transparency + DoubleSided (feito em FloraPlace.prepare).
+- Falta: ajustar densidade/tamanho com o usuário olhando; testar colisão dos troncos e desempenho no mapa todo; Bonsai não é usado.
+- Nota: o place deste PC não tem workspace.IlhaCeleste (malhas Ilha_*), só Terrain + vila + Flora.
+
+
 ## ESTADO PARA O OUTRO PC (2026-12-13, 23h45)
 - ATENÇÃO: o place foi fechado sem salvar. O OlhosDeAurora.rbxlx do repo é o das 18:49 e NÃO tem o que foi importado
   à noite: ServerStorage.Arvores2, ServerStorage.Pedras2, ServerStorage.Luas, ServerStorage.Aurora_Ceu (talvez) e a
