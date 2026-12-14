@@ -33,6 +33,7 @@ local ORDER: { Instance } = {
 	Controllers:WaitForChild("DamageNumbers"),
 	Controllers:WaitForChild("AmbienceController"),
 	Controllers:WaitForChild("VillageFX"),
+	Controllers:WaitForChild("YggdrasilFX"),
 	Controllers:WaitForChild("CharacterAnimator"),
 	Controllers:WaitForChild("VFX"):WaitForChild("FloatingBook"),
 	Controllers:WaitForChild("CameraController"),

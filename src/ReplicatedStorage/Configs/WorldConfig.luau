@@ -385,6 +385,38 @@ WorldConfig.Flora = {
 	PreciseRocks = { Arco = true, Balanco = true } :: { [string]: boolean }, -- colisão exata (vão do arco)
 }
 
+-- Yggdrasil nova (blender/yggdrasil2.py → assets/flora/Yggdrasil.fbx; WorldGen/YggdrasilPlace no Studio,
+-- efeitos em Controllers/YggdrasilFX). Caixa e tronco saem do script do Blender (coordenadas do Roblox).
+WorldConfig.Yggdrasil = {
+	ModelName = "Yggdrasil", -- workspace.Yggdrasil
+	Center = Vector3.new(713.2, 425.0, -620.5), -- caixa do modelo inteiro
+	Size = Vector3.new(820.0, 867.1, 801.3),
+	Trunk = Vector3.new(660, 41.9, -632), -- pé do tronco
+	OldRadius = 360, -- raio (horizontal) em volta do tronco onde a colisão da árvore antiga é retirada
+	StoneColor = Color3.fromRGB(150, 158, 172), -- pedras rúnicas ("__PedraRuna")
+	FX = {
+		Veia = { -- veias do tronco/raízes e runas ("__Veia", Neon pulsando)
+			Color = Color3.fromRGB(40, 215, 255), -- no pico do pulso
+			ColorDim = Color3.fromRGB(10, 95, 190), -- no vale
+			PulseHz = 0.22,
+		},
+		Orbe = { Color = Color3.fromRGB(120, 240, 255), ColorDim = Color3.fromRGB(30, 150, 230), PulseHz = 0.4 },
+		Luz = { Color = Color3.fromRGB(90, 220, 255), Range = 45, Brightness = 1.4, Min = 0.45 }, -- "YggFX_Luz"
+		LuzOrbe = { Color = Color3.fromRGB(120, 235, 255), Range = 18, Brightness = 1.2 }, -- "YggFX_Orbe"
+		LuzRuna = { Color = Color3.fromRGB(110, 210, 255), Range = 14, Brightness = 0.9 }, -- "YggFX_Runa"
+		Vagalume = { -- "YggFX_Vagalume": pontinhos de luz azul flutuando (pé e copa)
+			Texture = "rbxasset://textures/particles/sparkles_main.dds",
+			Color = Color3.fromRGB(120, 230, 255),
+			Area = Vector3.new(90, 40, 90), -- volume onde nascem
+			Rate = 6,
+			Lifetime = NumberRange.new(4, 7),
+			Speed = NumberRange.new(0.6, 1.8),
+			Rise = 0.5, -- aceleração para cima
+			Size = 1.1,
+		},
+	},
+}
+
 WorldConfig.Day = {
 	LengthMinutes = 20, -- um dia inteiro em minutos reais
 	StartClock = 9, -- hora em que o servidor começa

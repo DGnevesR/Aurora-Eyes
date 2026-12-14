@@ -1,5 +1,11 @@
 # >>> RETOMAR AQUI (2026-12-13, depois de reiniciar)
 
+## YGGDRASIL NOVA (2026-12-14) — FEITA, vista no Studio e no Play
+- blender/yggdrasil_tex.py (texturas) + blender/yggdrasil2.py (modelo, colisão YggdrasilColliders.luau, prévia).
+- No Studio: importar assets/flora/Yggdrasil.fbx e rodar WorldGen/YggdrasilPlace.all() (antiga → ServerStorage).
+- Efeitos: Controllers/YggdrasilFX + WorldConfig.Yggdrasil.FX. Nota: Obsidian Sistemas/Yggdrasil.md.
+- Pendente com o usuário: névoa da região forte; entrada da Fenda Profunda aparece entre as raízes.
+
 ## FLORA NOVA NA ILHA (2026-12-14) — FEITA, vista no Studio e no Play
 - Arvores2.fbx e Pedras2.fbx importados (ServerStorage.Arvores2 / Pedras2). WorldGen/FloraPlace.luau.all() monta
   ServerStorage.FloraModelos (um Model por planta/pedra, pivô no chão, escala certa: o importador aumenta ~40× as árvores
