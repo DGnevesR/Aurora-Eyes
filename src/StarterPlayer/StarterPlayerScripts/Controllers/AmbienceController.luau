@@ -1,7 +1,8 @@
 --!strict
 -- AmbienceController — luz por região (Lighting + Atmosphere + ColorCorrection) trocando suave
 -- ao cruzar a fronteira, faixa com o nome da região, noite mais escura, Lua de Sangue vermelha e
--- a aurora no céu à noite (vermelha na Lua de Sangue). Só visual: tudo local.
+-- a aurora no céu à noite (Controllers/AuroraSky; vermelha na Lua de Sangue) e a lua com as fases
+-- (Controllers/MoonSky). Só visual: tudo local.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -10,6 +11,8 @@ local RunService = game:GetService("RunService")
 
 local WorldConfig = require(ReplicatedStorage.Configs.WorldConfig)
 local RegionBanner = require(script.Parent.Parent.UI.RegionBanner)
+local AuroraSky = require(script.Parent.AuroraSky)
+local MoonSky = require(script.Parent.MoonSky)
 
 local AmbienceController = {}
 
@@ -69,61 +72,6 @@ local function targetFor(region: WorldConfig.Region): State
 	return t
 end
 
----------------------------------------------------------------------------
--- Aurora: cortinas de Neon translúcidas bem alto, seguindo a câmera
----------------------------------------------------------------------------
-local auroraFolder: Folder? = nil
-local curtains: { BasePart } = {}
-
-local function buildAurora()
-	local folder = Instance.new("Folder")
-	folder.Name = "Aurora"
-	for i = 1, 6 do
-		local p = Instance.new("Part")
-		p.Name = "Cortina"
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Size = Vector3.new(220, 60, 1)
-		p.Transparency = 1
-		p.Color = WorldConfig.Aurora.Colors[(i - 1) % #WorldConfig.Aurora.Colors + 1]
-		p.Parent = folder
-		curtains[i] = p
-	end
-	folder.Parent = workspace.CurrentCamera
-	auroraFolder = folder
-end
-
-local auroraAlpha = 0
-local function updateAurora(dt: number, now: number)
-	local camera = workspace.CurrentCamera
-	if not auroraFolder or auroraFolder.Parent ~= camera then
-		table.clear(curtains)
-		if auroraFolder then
-			auroraFolder:Destroy()
-		end
-		buildAurora()
-	end
-	local night = workspace:GetAttribute("Night") == true
-	local blood = workspace:GetAttribute("BloodMoon") == true
-	auroraAlpha += ((if night then 1 else 0) - auroraAlpha) * math.min(1, dt * 0.5)
-	local base = camera.CFrame.Position
-	for i, p in curtains do
-		local angle = -0.9 + i * 0.32
-		local wave = math.sin(now * 0.15 + i) * 15
-		local dist = WorldConfig.Aurora.Distance
-		local pos = Vector3.new(base.X + math.sin(angle) * dist + wave, base.Y + WorldConfig.Aurora.Height + i * 6, base.Z - math.cos(angle) * dist)
-		p.CFrame = CFrame.lookAt(pos, Vector3.new(base.X, pos.Y, base.Z)) * CFrame.Angles(0, 0, math.sin(now * 0.1 + i * 2) * 0.15)
-		local color = if blood then WorldConfig.Aurora.BloodColor else WorldConfig.Aurora.Colors[(i - 1) % #WorldConfig.Aurora.Colors + 1]
-		p.Color = p.Color:Lerp(color, math.min(1, dt))
-		p.Transparency = 1 - auroraAlpha * (0.18 + 0.07 * math.sin(now * 0.7 + i))
-	end
-end
-
----------------------------------------------------------------------------
 
 function AmbienceController.Start()
 	local atmosphere = ensure("Atmosphere", "Atmosfera") :: Atmosphere
@@ -159,7 +107,8 @@ function AmbienceController.Start()
 		correction.TintColor = current.Tint
 		correction.Saturation = current.Saturation
 		correction.Contrast = current.Contrast
-		updateAurora(dt, os.clock())
+		AuroraSky.update(dt, os.clock())
+		MoonSky.update(dt)
 	end)
 end
 

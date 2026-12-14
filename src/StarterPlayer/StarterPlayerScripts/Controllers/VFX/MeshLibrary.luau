@@ -1,5 +1,4 @@
--- MeshLibrary (ponte) — as magias (Kit) pedem script.Parent.MeshLibrary; a biblioteca de verdade fica em
--- ReplicatedStorage.Shared.MeshLibrary (malhas do Blender: blender/build_arsenal.py). Sem as malhas
--- importadas, MeshLibrary.VFX devolve nil e cada efeito usa a versão feita com peças simples.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-return require(ReplicatedStorage.Shared.MeshLibrary)
+-- MeshLibrary (stub) — no Mage Legends este módulo trazia malhas de efeito feitas no Blender.
+-- Aqui ainda não existem: devolver false faz o SpellVFX usar as versões feitas com peças simples.
+-- Quando as malhas forem importadas (Fase 9 / Blender), troque este arquivo pela versão real.
+return false

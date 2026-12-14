@@ -380,11 +380,68 @@ WorldConfig.BloodMoon = { -- o +15% de dano das magias fica em SpellConfig.Blood
 	RunesPerSpot = 1,
 	Light = { Tint = rgb(255, 170, 170), AtmoColor = rgb(170, 40, 50), AtmoDecay = rgb(120, 20, 30), Density = 0.42, Saturation = -0.1 },
 }
-WorldConfig.Aurora = { -- aurora no céu à noite (verde/azul; vermelha na Lua de Sangue)
-	Height = 190, -- acima da câmera
-	Distance = 330, -- perto o bastante para a névoa da Atmosphere não esconder
-	Colors = { rgb(60, 230, 160), rgb(70, 150, 255), rgb(170, 90, 255) },
-	BloodColor = rgb(230, 40, 60),
+-- Aurora boreal no céu à noite (Controllers/AuroraSky): fitas de cortina (Beams) com as texturas do
+-- Blender (blender/aurora_tex.py), dobrando no céu, andando devagar e trocando de cor. Vermelha na Lua de Sangue.
+WorldConfig.Aurora = {
+	Textures = {
+		Cortina = "rbxassetid://123611045757198", -- raios + borda brilhante embaixo
+		Veu = "rbxassetid://83366459215130", -- véu suave por cima (lilás)
+	},
+	Height = 150, -- borda de baixo da cortina, acima da câmera (studs)
+	Distance = 430, -- do centro das fitas até a câmera, no plano (a névoa esconde se for longe demais)
+	Ribbons = 5, -- fitas no céu
+	Points = 9, -- pontos por fita (cada trecho entre dois pontos é um Beam curvo)
+	Length = 820, -- comprimento de cada fita (studs)
+	CurtainHeight = 150, -- altura da cortina
+	VeilHeight = 170, -- altura do véu de cima
+	VeilOverlap = 0.45, -- quanto o véu desce por cima da cortina (fração da altura dela)
+	Fold = 240, -- tamanho das dobras em S das fitas
+	FoldWaves = 2.2, -- quantas dobras cabem numa fita
+	Sway = 0.06, -- velocidade com que as dobras mudam de forma (rad/s)
+	Drift = 0.006, -- velocidade com que as fitas giram pelo céu (rad/s)
+	Bob = 18, -- sobe e desce lento (studs)
+	TextureLength = 230, -- studs por volta da textura
+	TextureSpeed = 0.05, -- raios rolando ao longo da fita
+	Segments = 14, -- partes de cada Beam (curva lisa)
+	Brightness = 1.6,
+	ColorSpeed = 0.018, -- voltas da paleta por segundo (a cor corre ao longo da fita)
+	ColorSpread = 0.9, -- quantas cores da paleta cabem ao longo de uma fita
+	ColorRate = 10, -- vezes por segundo que as cores são recalculadas
+	FadeSpeed = 0.5, -- aparece/some ao anoitecer/amanhecer
+	Opacity = 0.9, -- 1 = textura cheia
+	Pulse = 0.18, -- respiração do brilho de cada fita
+	Colors = { -- cortina: verde-água → ciano → verde → azul-piscina → turquesa
+		rgb(70, 255, 170),
+		rgb(60, 220, 255),
+		rgb(120, 255, 140),
+		rgb(40, 200, 210),
+		rgb(90, 240, 220),
+	},
+	VeilColors = { -- véu: lilás → violeta → rosa-lilás → azul-violeta
+		rgb(170, 120, 255),
+		rgb(140, 90, 255),
+		rgb(210, 130, 255),
+		rgb(110, 110, 255),
+	},
+	BloodColors = { rgb(255, 60, 80), rgb(230, 30, 60), rgb(255, 110, 90) },
+	BloodVeilColors = { rgb(150, 20, 60), rgb(200, 40, 90) },
+}
+-- Fases da lua (Controllers/MoonSky): a lua do céu é um BillboardGui com a textura pintada no Blender
+-- (blender/moon_tex.py → assets/meshes/Luas.fbx). A fase segue a contagem de noites (Cycle); na Lua de
+-- Sangue a lua vira a vermelha. A lua padrão do Roblox fica escondida.
+WorldConfig.Moon = {
+	Textures = {
+		Padrao = "rbxassetid://82876175858512",
+		Cheia = "rbxassetid://72895853656574", -- a padrão mais clara e com halo maior
+		Minguante = "rbxassetid://120429931221176",
+		Sangue = "rbxassetid://135150176349484",
+	},
+	Cycle = { "Padrao", "Minguante", "Cheia", "Padrao" }, -- noite 1, 2, 3, 4, 5... (repete)
+	Size = { Padrao = 28, Minguante = 28, Cheia = 38, Sangue = 32 }, -- tamanho no céu (graus do BillboardGui, com o halo)
+	Brightness = { Padrao = 1, Minguante = 1, Cheia = 1.35, Sangue = 1.15 },
+	Distance = 1500, -- do céu até a câmera (studs); só muda a profundidade, não o tamanho visto
+	MinElevation = -0.08, -- abaixo do horizonte some
+	FadeSpeed = 0.6, -- aparece/some ao anoitecer/amanhecer
 }
 
 ---------------------------------------------------------------------------

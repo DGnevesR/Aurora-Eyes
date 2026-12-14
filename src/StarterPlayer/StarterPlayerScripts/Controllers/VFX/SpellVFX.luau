@@ -11,10 +11,6 @@ local travel, addTrail, fireball, iceSpear, lightning, meteor = K.travel, K.addT
 local judgement, wave, barrage, spikes, vortex, rain = K.judgement, K.wave, K.barrage, K.spikes, K.vortex, K.rain
 local nova, pillar, poison, voidOrb, chainLightning, phoenix = K.nova, K.pillar, K.poison, K.voidOrb, K.chainLightning, K.phoenix
 local rift, breath, starfall, blackHole, apocalypse = K.rift, K.breath, K.starfall, K.blackHole, K.apocalypse
-local SignatureFx = require(script.Parent.SignatureFx)
-local ScreenFx = require(script.Parent.ScreenFx)
-local SpellDesign = require(script.Parent.SpellDesign)
-local VfxConfig = require(game:GetService("ReplicatedStorage").Configs.VfxConfig)
 
 -- Disparo básico da varinha: orbe pequeno e rápido com rastro e um estalo pequeno no impacto
 local function wandBolt(from: Vector3, to: Vector3, spell)
@@ -85,27 +81,7 @@ function SpellVFX.Launch(spell, from: Vector3, to: Vector3)
 			Juice.FovPunch(-3) -- abre o FOV (sensação de força saindo)
 		end
 	end
-	-- 13/12 (noite): design novo por magia (DesignA/B/C) substitui o efeito antigo e a assinatura
-	local designed = SpellDesign.Has(spell)
-	if designed then
-		task.spawn(SpellDesign.Play, spell, from, to)
-	else
-		task.spawn(fn, from, to, spell)
-	end
-	-- 13/12: camada de assinatura (malhas novas do Blender) e impact frame nas magias grandes
-	do
-		local dist = (to - from).Magnitude
-		local impactAt = if spell.Speed then dist / spell.Speed else (spell.ImpactDelay or 0) -- Launch já vem depois do CastTime
-		if not designed then
-			SignatureFx.Launch(spell, from, to, impactAt)
-		end
-		local character = LocalPlayer.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		local IF = VfxConfig.ImpactFrame
-		if root and (root.Position - from).Magnitude < 8 and (spell.Tier or 0) >= IF.MinTier then
-			task.delay(impactAt, ScreenFx.ImpactFrame, spell.Color2 or spell.Color, spell.Color)
-		end
-	end
+	task.spawn(fn, from, to, spell)
 end
 
 -- Efeitos das magias secundárias (cura, escudo, impulso, empurrão...)

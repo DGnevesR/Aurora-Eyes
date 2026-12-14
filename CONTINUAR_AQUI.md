@@ -1,5 +1,35 @@
 # >>> RETOMAR AQUI (2026-12-13, depois de reiniciar)
 
+## FASES DA LUA (2026-12-13)
+- `blender/moon_tex.py` pinta 4 luas (numpy): Padrão, Cheia (padrão mais clara + halo maior), Minguante (crescente com parede de pedra), Sangue. Saída `assets/moon/*.png`, `assets/meshes/Luas.fbx`, prévia `assets/previews/Luas.png`.
+- Importadas no Studio (modelo `Luas` em ServerStorage); ids em `WorldConfig.Moon.Textures`.
+- `Controllers/MoonSky.luau` (chamado pelo AmbienceController): BillboardGui na direção de `Lighting:GetMoonDirection()`, fase por `NightCount` (`WorldConfig.Moon.Cycle`), Lua de Sangue quando `BloodMoon`. Cria um Sky local e zera a lua padrão do Roblox.
+- Visual conferido no Studio em modo de edição (script de teste). FALTA testar em Play com Rojo (o MoonSky ainda não foi sincronizado — Rojo estava desligado).
+- Pedras2: a última exportação (raízes no lugar certo) NÃO foi importada; a vitrine `workspace.FloraVitrine` (y=900) ainda existe.
+
+## FLORA NOVA COM TEXTURA PINTADA (2026-12-13) — fase 1 (estilo) pronta no Blender, ESPERANDO APROVAÇÃO
+- Referência: vídeos NorrowStudios "Before vs After" (fazer o AFTER): copas de cartões de folhas serrilhadas
+  (miolo escuro azulado, pontas claras), arbusto de samambaia verde vivo, pedras chanfradas com topo branco,
+  laterais azul-lavanda, rachaduras azul-escuras, grama/musgo no topo.
+- blender/flora_tex.py → assets/flora/tex/ (FolhasA/FolhasB atlas 2×2 com alfa, 4 cascas, prévia Flora_texturas.png).
+- blender/flora2.py (modelos: Carvalho, Outono, Cerejeira, Pinheiro, Arbusto, Grama, Blocos, Colunas; pedras com
+  textura única assada Pedra_<Modelo>.png) + flora2_preview.py → assets/previews/Flora2.png ([-- --fbx] exporta).
+- Árvores APROVADAS. Pedras do vídeo (azuis) REPROVADAS → refeitas pelo PRINT do usuário: blender/rocks_shapes.py
+  (12 formas em blocos facetados) + blender/rocks2.py (pintura assada única por pedra, musgo oliva discreto, SEM grama,
+  raízes grudadas na pedra por raycast) → assets/previews/Pedras2.png. Esperando aprovação desta versão.
+- Falta após aprovação: as outras árvores (salgueiro, bétula, bonsai, ancestral, morta, cipreste) e as 12 pedras,
+  exportar FBX, Import 3D no Studio, trocar a vegetação da ilha (build_props/rebuild_flora) e conferir no Studio.
+
+## AURORA BOREAL NO CÉU (2026-12-13, noite, outro PC) — FEITA, vista no Studio (modo edição)
+- Texturas: blender/aurora_tex.py (numpy, headless) → assets/aurora/AuroraCortina.png e AuroraVeu.png (brancas com alfa,
+  GIRADAS 90°: o Beam põe a altura da imagem ao longo do comprimento) → assets/meshes/Aurora_Ceu.fbx → Import 3D;
+  ids em WorldConfig.Aurora.Textures (modelo importado em ServerStorage.Aurora_Ceu). Prévia: assets/previews/Aurora_texturas.png.
+- Código: Controllers/AuroraSky.luau (5 fitas de Beams curvos, cortina ciano/verde + véu lilás, dobras em S que mudam de
+  forma, giram pelo céu, raios rolando, cor correndo pela paleta; vermelha na Lua de Sangue). AmbienceController só chama
+  AuroraSky.update (as cortinas de Neon antigas saíram). Números em WorldConfig.Aurora.
+- Falta: ver no Play com a noite de verdade (DayNight); salvar o place (Ctrl+S) para guardar ServerStorage.Aurora_Ceu.
+- Studio MCP deste PC estava desligado (0 ferramentas); testes foram pela barra de comandos (computer-use).
+
 ## MAGIAS NO DESIGN DOS VÍDEOS (2026-12-13, tarde) — FEITO e testado no Play
 - 24 magias têm receita própria (estilo dos vídeos 1–8 de docs/REFERENCIA_JOGABILIDADE.md): Controllers/VFX/DesignCore.luau (peças: flare, flash, ring, shock, bolt, groove, rocks, darken, whiteout, release), DesignProjectile.luau (projétil em camadas: núcleo, casca, halo, hélice, túnel de anéis, órbitas, rastro), DesignA (fogo/natureza/vento), DesignB (gelo/raio/arcano), DesignC (estelar/vazio/luz/caos), SpellDesign.luau (índice; Has/Play com pcall).
 - SpellVFX.Launch usa SpellDesign quando a magia tem receita (desliga com VfxConfig.Design.Enabled = false); as de Form (ThunderCrown, ArcBeam, FlameDash, SpearRain) seguem no SpellForms. SignatureFx só roda nas sem receita.
