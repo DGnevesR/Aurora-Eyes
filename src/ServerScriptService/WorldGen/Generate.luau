@@ -293,6 +293,9 @@ function Generate.island(): string
 	end
 	local report = {}
 	for name, piece in ISLAND.Pieces do
+		if name == "Ilha_Vegetacao" and not ISLAND.UseOldVegetation then
+			continue
+		end
 		local model = workspace:FindFirstChild(name) or (island :: Instance):FindFirstChild(name)
 		if not model or not model:IsA("Model") then
 			table.insert(report, `{name}: não encontrado (importe {name}.fbx)`)

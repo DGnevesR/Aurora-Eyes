@@ -277,6 +277,8 @@ WorldConfig.Island = {
 	FallenPartsDestroyHeight = -600, -- quem cai da ilha some aqui e renasce
 	-- O Import 3D gira o FBX 180° no eixo Y; o gerador desfaz isso.
 	ImportYaw = 180,
+	-- false: a vegetação vem de WorldGen/FloraPlace (modelos novos) e a malha antiga Ilha_Vegetacao não volta
+	UseOldVegetation = false,
 	-- Cada MeshPart se chama "<objeto>__<Material do Blender>": cor, material e transparência.
 	-- Materiais PBR do Roblox (2022): têm textura, relevo e brilho próprios; a cor tinge a textura.
 	Materials = {
@@ -368,6 +370,21 @@ WorldConfig.Island = {
 ---------------------------------------------------------------------------
 -- Dia, noite e Lua de Sangue
 ---------------------------------------------------------------------------
+-- Flora (WorldGen/FloraPlace): árvores, arbustos, gramas e pedras novas, nos pontos de FloraPoints
+WorldConfig.Flora = {
+	Seed = 7,
+	TreeMaxSide = 51.36, -- maior lado do conjunto Arvores2 no Blender (o importador do Studio o aumenta ~40×)
+	RockHeight = 18.52, -- altura da maior pedra de Pedras2 no Blender
+	TreeSink = 0.8, -- quanto o pé da árvore afunda no chão (studs, na escala 1)
+	RockSink = 0.5,
+	TrunkHeight = 10, -- colisor do tronco (cilindro invisível)
+	TrunkRadius = { Carvalho = 2.2, Pinheiro = 1.6, Cerejeira = 1.8, Salgueiro = 2.2, Outono = 2.0, Bonsai = 1.5, Ancestral = 5, Morta = 1.8, Cipreste = 1.4 } :: { [string]: number },
+	TreeScale = { Default = { 0.9, 1.25 }, Ancestral = { 1.0, 1.3 } } :: { [string]: { number } },
+	PlantScale = { Default = { 0.8, 1.3 }, Grama = { 0.9, 1.5 } } :: { [string]: { number } },
+	RockScale = { 0.8, 1.4 } :: { number },
+	PreciseRocks = { Arco = true, Balanco = true } :: { [string]: boolean }, -- colisão exata (vão do arco)
+}
+
 WorldConfig.Day = {
 	LengthMinutes = 20, -- um dia inteiro em minutos reais
 	StartClock = 9, -- hora em que o servidor começa
