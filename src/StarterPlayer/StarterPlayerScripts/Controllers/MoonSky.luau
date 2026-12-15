@@ -9,6 +9,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage.Configs.WorldConfig)
+local SkyTest = require(script.Parent.SkyTest)
 
 local MoonSky = {}
 
@@ -49,6 +50,10 @@ end
 
 -- Qual lua mostrar esta noite
 local function currentPhase(): string
+	local forced = SkyTest.moonPhase() -- teste do menu de Configurações (só no Studio)
+	if forced and M.Textures[forced] then
+		return forced
+	end
 	if workspace:GetAttribute("BloodMoon") == true then
 		return "Sangue"
 	end

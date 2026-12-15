@@ -1,7 +1,8 @@
 --!strict
 -- SettingsMenu — aba lateral (borda direita) com o menu de Configurações. Por enquanto tem o
--- campo de Código (o texto vai para o servidor, RedeemCode, que decide tudo) e as teclas dos
--- 5 slots da barra (Controllers/Keybinds → servidor valida e salva).
+-- campo de Código (o texto vai para o servidor, RedeemCode, que decide tudo), as teclas dos
+-- 5 slots da barra (Controllers/Keybinds → servidor valida e salva) e, só no Studio, a seção
+-- "Céu (teste)" (UI/SkyTestSection: hora do dia, fase da lua e aurora). O painel rola.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +16,7 @@ local KeybindConfig = require(ReplicatedStorage.Configs.KeybindConfig)
 local Keybinds = require(script.Parent.Parent.Controllers.Keybinds)
 local Theme = require(script.Parent.Theme)
 local Notifications = require(script.Parent.Notifications)
+local SkyTestSection = require(script.Parent.SkyTestSection)
 
 local SettingsMenu = {}
 
@@ -76,13 +78,24 @@ function SettingsMenu.Start()
 	pad.PaddingRight = UDim.new(0, 14)
 	pad.Parent = panel
 
+	-- Tudo rola dentro deste contêiner (a seção "Céu (teste)" do Studio estica o canvas)
+	local content = Instance.new("ScrollingFrame")
+	content.Name = "Conteudo"
+	content.BackgroundTransparency = 1
+	content.BorderSizePixel = 0
+	content.Size = UDim2.new(1, 0, 1, 0)
+	content.ScrollBarThickness = 4
+	content.ScrollBarImageColor3 = Theme.Colors.GoldDim
+	content.CanvasSize = UDim2.fromOffset(0, 0)
+	content.Parent = panel
+
 	Theme.label({
 		Size = UDim2.new(1, 0, 0, 26),
 		Font = Theme.FontTitle,
 		TextSize = 22,
 		TextColor3 = Theme.Colors.Gold,
 		Text = "Configurações",
-	}).Parent = panel
+	}).Parent = content
 
 	Theme.label({
 		Position = UDim2.fromOffset(0, 40),
@@ -90,7 +103,7 @@ function SettingsMenu.Start()
 		Font = Theme.FontBold,
 		TextColor3 = Theme.Colors.TextDim,
 		Text = "Código",
-	}).Parent = panel
+	}).Parent = content
 
 	local box = Instance.new("TextBox")
 	box.Name = "CodeBox"
@@ -107,7 +120,7 @@ function SettingsMenu.Start()
 	box.Text = ""
 	Theme.corner(box, 5)
 	Theme.stroke(box, Theme.Colors.GoldDim, 1, 0.1)
-	box.Parent = panel
+	box.Parent = content
 
 	local redeem = Theme.button({
 		Name = "Redeem",
@@ -115,7 +128,7 @@ function SettingsMenu.Start()
 		Size = UDim2.new(1, 0, 0, 34),
 		Text = "Resgatar",
 	})
-	redeem.Parent = panel
+	redeem.Parent = content
 
 	local result = Theme.label({
 		Position = UDim2.fromOffset(0, 148),
@@ -125,7 +138,7 @@ function SettingsMenu.Start()
 		TextColor3 = Theme.Colors.TextDim,
 		Text = "",
 	})
-	result.Parent = panel
+	result.Parent = content
 
 	-- Teclas da barra: clicar no botão e apertar a tecla nova (Esc cancela)
 	Theme.label({
@@ -134,7 +147,7 @@ function SettingsMenu.Start()
 		Font = Theme.FontBold,
 		TextColor3 = Theme.Colors.TextDim,
 		Text = "Teclas da barra",
-	}).Parent = panel
+	}).Parent = content
 
 	local capturing: string? = nil
 	local keyButtons: { [string]: TextButton } = {}
@@ -149,7 +162,7 @@ function SettingsMenu.Start()
 			Position = UDim2.fromOffset(0, y),
 			Size = UDim2.new(1, -96, 0, 30),
 			Text = KeybindConfig.Labels[action],
-		}).Parent = panel
+		}).Parent = content
 		local b = Theme.button({
 			Name = "Tecla_" .. action,
 			AnchorPoint = Vector2.new(1, 0),
@@ -157,7 +170,7 @@ function SettingsMenu.Start()
 			Size = UDim2.fromOffset(88, 30),
 			Text = "",
 		})
-		b.Parent = panel
+		b.Parent = content
 		keyButtons[action] = b
 		b.Activated:Connect(function()
 			box:ReleaseFocus()
@@ -171,7 +184,11 @@ function SettingsMenu.Start()
 		Size = UDim2.new(1, 0, 0, 30),
 		Text = "Restaurar teclas padrão",
 	})
-	reset.Parent = panel
+	reset.Parent = content
+	local keysEndY = 230 + #KeybindConfig.Actions * 36 + 4 + 30
+	-- Só no Studio: hora do dia, fase da lua e aurora (devolve o Y onde a seção termina)
+	local endY = SkyTestSection.build(content, keysEndY + 18)
+	content.CanvasSize = UDim2.fromOffset(0, math.max(endY, keysEndY) + 12)
 	reset.Activated:Connect(function()
 		capturing = nil
 		for _, action in KeybindConfig.Actions do

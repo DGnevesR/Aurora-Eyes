@@ -47,6 +47,8 @@ Keys.Remotes = {
 	SetKeybind = { Name = "SetKeybind", Kind = "RemoteEvent" },
 	-- cliente → servidor: equipar um item do Arsenal (ItemId) ou tirar o de um slot ("", Slot)
 	EquipItem = { Name = "EquipItem", Kind = "RemoteEvent" },
+	-- cliente → servidor: controlar a hora do dia e a Lua de Sangue (só no Studio; ação, valor)
+	DevSky = { Name = "DevSky", Kind = "RemoteEvent" },
 }
 
 -- Atributos replicados no objeto Player (o servidor escreve; o cliente só lê)

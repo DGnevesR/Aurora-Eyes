@@ -10,6 +10,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldConfig = require(ReplicatedStorage.Configs.WorldConfig)
+local SkyTest = require(script.Parent.SkyTest)
 
 local AuroraSky = {}
 
@@ -174,7 +175,8 @@ end
 
 function AuroraSky.update(dt: number, now: number)
 	local camera = workspace.CurrentCamera
-	local night = workspace:GetAttribute("Night") == true
+	local mode = SkyTest.auroraMode() -- teste do menu de Configurações (só no Studio): ligada/desligada
+	local night = if mode == "on" then true elseif mode == "off" then false else workspace:GetAttribute("Night") == true
 	local target = if night then 1 else 0
 	alpha += (target - alpha) * math.min(1, dt * A.FadeSpeed)
 	if alpha < 0.002 and target == 0 then

@@ -55,6 +55,7 @@ GameConfig.RateLimits = {
 	ToggleEquip = { Max = 4, Window = 1 },
 	SetKeybind = { Max = 6, Window = 1 },
 	EquipItem = { Max = 6, Window = 1 },
+	DevSky = { Max = 10, Window = 1 },
 }
 
 GameConfig.Altar = {
@@ -65,6 +66,15 @@ GameConfig.Altar = {
 GameConfig.Debug = {
 	-- Só funciona dentro do Studio (o servidor confere RunService:IsStudio())
 	DevXPAmount = 500,
+	-- Horas dos botões do painel "Céu (teste)" nas Configurações (só no Studio)
+	SkyHours = {
+		{ Name = "Amanhecer", Hour = 5.5 },
+		{ Name = "Meio-dia", Hour = 12 },
+		{ Name = "Entardecer", Hour = 18 },
+		{ Name = "Noite", Hour = 22 },
+		{ Name = "Madrugada", Hour = 2 },
+	},
+	SkyStepHours = 1, -- passo dos botões ◀ ▶
 }
 
 return GameConfig
