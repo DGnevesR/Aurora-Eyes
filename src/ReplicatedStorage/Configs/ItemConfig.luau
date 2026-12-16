@@ -1,7 +1,9 @@
 --!strict
--- ItemConfig — definição dos itens (stats). O VISUAL fica em Shared/ItemVisuals: ele usa
--- ReplicatedStorage.Assets.Items[Id] (modelo do Blender) se existir; senão, o placeholder.
+-- ItemConfig — definição dos itens (stats). Armas e escudos vêm de ArmamentoConfig (modelos do Gemini);
+-- as armaduras ficam aqui. O VISUAL fica em Shared/ItemVisuals (modelos em Shared/ArmamentoData; senão, placeholder).
 -- Inventário, armaduras, ferreiro e raridades completos entram na Fase 8.
+
+local ArmamentoConfig = require(script.Parent.ArmamentoConfig)
 
 local ItemConfig = {}
 
@@ -29,20 +31,6 @@ export type ItemDef = {
 }
 
 ItemConfig.Items = {
-	EspadaCurta = { DisplayName = "Espada Curta", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 14, Rarity = "Comum", PlaceholderColor = Color3.fromRGB(190, 195, 205) },
-	Espadao = { DisplayName = "Espadão", Slot = "MainHand", WeaponType = "Greatsword", BaseDamage = 22, Rarity = "Comum", PlaceholderColor = Color3.fromRGB(160, 165, 175) },
-	Machado = { DisplayName = "Machado", Slot = "MainHand", WeaponType = "Axe", BaseDamage = 18, Rarity = "Comum", PlaceholderColor = Color3.fromRGB(150, 150, 150) },
-	Adagas = { DisplayName = "Adagas", Slot = "MainHand", WeaponType = "Daggers", BaseDamage = 9, Rarity = "Comum", PlaceholderColor = Color3.fromRGB(210, 210, 220) },
-	Arco = { DisplayName = "Arco", Slot = "MainHand", WeaponType = "Bow", BaseDamage = 13, Rarity = "Comum", PlaceholderColor = Color3.fromRGB(130, 90, 55) },
-	Cajado = { DisplayName = "Cajado", Slot = "MainHand", WeaponType = "Staff", BaseDamage = 10, Rarity = "Comum", MagicPower = 0.1, PlaceholderColor = Color3.fromRGB(110, 80, 50) },
-	Grimorio = { DisplayName = "Grimório", Slot = "OffHand", Rarity = "Comum", ManaCostReduction = 0.1, PlaceholderColor = Color3.fromRGB(90, 40, 60) },
-	EscudoMadeira = { DisplayName = "Escudo de Madeira", Slot = "OffHand", Rarity = "Comum", ShieldBlock = 0.9, ShieldStaminaMult = 0.6, PlaceholderColor = Color3.fromRGB(120, 80, 46) },
-	-- Armas novas (2026-12-13, modelos do Blender: blender/weapons.py; referências em docs/REFERENCIA_JOGABILIDADE.md)
-	KatanaDoOcaso = { DisplayName = "Katana do Ocaso", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 17, Rarity = "Raro", HeavyStyle = "Iai", PlaceholderColor = Color3.fromRGB(48, 46, 58) },
-	AgulhaNoturna = { DisplayName = "Agulha Noturna", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 18, Rarity = "Raro", HeavyStyle = "Iai", PlaceholderColor = Color3.fromRGB(22, 20, 30) },
-	LuaDeFiligrana = { DisplayName = "Lua de Filigrana", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 19, Rarity = "Epico", PlaceholderColor = Color3.fromRGB(255, 214, 232) },
-	ChamaAlva = { DisplayName = "Chama Alva", Slot = "MainHand", WeaponType = "ShortSword", BaseDamage = 19, Rarity = "Epico", PlaceholderColor = Color3.fromRGB(240, 110, 190) },
-	EspinhaAbissal = { DisplayName = "Espinha Abissal", Slot = "MainHand", WeaponType = "Greatsword", BaseDamage = 27, Rarity = "Epico", PlaceholderColor = Color3.fromRGB(36, 40, 80) },
 	-- Armaduras provisórias (14/12/2026): 3 conjuntos (Couro, Malha, Placas) + capa, amuleto e anel.
 	-- Defense soma "Armadura": dano físico × 100 / (100 + Armadura). Modelos de verdade virão do Blender.
 	ElmoCouro = { DisplayName = "Elmo de Couro", Slot = "Head", Rarity = "Comum", Defense = 4, PlaceholderColor = Color3.fromRGB(120, 82, 50) },
@@ -64,8 +52,46 @@ ItemConfig.Items = {
 	CapaRunica = { DisplayName = "Capa Rúnica", Slot = "Cape", Rarity = "Epico", Defense = 6, PlaceholderColor = Color3.fromRGB(70, 40, 110) },
 	AmuletoLua = { DisplayName = "Amuleto da Lua", Slot = "Amulet", Rarity = "Incomum", Defense = 3, PlaceholderColor = Color3.fromRGB(150, 200, 255) },
 	AnelFerro = { DisplayName = "Anel de Ferro", Slot = "Ring", Rarity = "Comum", Defense = 1, PlaceholderColor = Color3.fromRGB(150, 150, 150) },
-	LotusCarmim = { DisplayName = "Lótus Carmim", Slot = "MainHand", WeaponType = "Greatsword", BaseDamage = 30, Rarity = "Lendario", PlaceholderColor = Color3.fromRGB(255, 140, 200) },
 } :: { [string]: ItemDef }
+
+-- Armamentos (16/12/2026): 8 conjuntos x 8 tipos + 2 katanas, gerados de ArmamentoConfig.
+-- As armas antigas (EspadaCurta, Espadao, Machado, Adagas, Arco, Cajado, Grimorio, EscudoMadeira, Katanas e afins) foram removidas.
+for _, conj in ArmamentoConfig.Conjuntos do
+	for tipoId, tipo in ArmamentoConfig.Tipos do
+		if tipoId == "Katana" then
+			continue
+		end
+		ItemConfig.Items[`{conj.Id}_{tipoId}`] = {
+			DisplayName = `{tipo.Nome} {conj.Nome}`,
+			Slot = tipo.Slot,
+			WeaponType = tipo.WeaponType,
+			BaseDamage = if tipo.Dano then math.round(tipo.Dano * conj.DanoMult) else nil,
+			Rarity = conj.Raridade,
+			MagicPower = tipo.MagicPower,
+			ManaCostReduction = tipo.ManaCostReduction,
+			ShieldBlock = tipo.ShieldBlock,
+			ShieldStaminaMult = tipo.ShieldStaminaMult,
+			PlaceholderColor = conj.Cor,
+		}
+	end
+end
+for id, k in ArmamentoConfig.Katanas do
+	local tipo = ArmamentoConfig.Tipos.Katana
+	ItemConfig.Items[id] = {
+		DisplayName = k.Nome,
+		Slot = tipo.Slot,
+		WeaponType = tipo.WeaponType,
+		BaseDamage = tipo.Dano,
+		Rarity = k.Raridade,
+		HeavyStyle = ArmamentoConfig.KatanaHeavyStyle,
+		PlaceholderColor = k.Cor,
+	}
+end
+-- true se o item (id) é um cajado (WeaponType Staff): o clique vira o Disparo do Cajado
+function ItemConfig.isStaff(itemId: any): boolean
+	local def = if type(itemId) == "string" then ItemConfig.Items[itemId] else nil
+	return def ~= nil and def.WeaponType == "Staff"
+end
 
 -- Slots de equipamento (ordem da tela de Inventário) e nomes na tela
 ItemConfig.SlotOrder = { "Head", "Chest", "Legs", "Feet", "Cape", "MainHand", "OffHand", "Amulet", "Ring", "Hands" }

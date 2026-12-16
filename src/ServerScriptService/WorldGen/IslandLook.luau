@@ -28,6 +28,7 @@ function IslandLook.materials(): number
 	pcall(function()
 		(MaterialService :: any).Use2022Materials = true
 	end)
+	IslandLook.variants()
 	local n = 0
 	for _, part in island:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -35,10 +36,31 @@ function IslandLook.materials(): number
 			if look then
 				part.Color = look.Color
 				part.Material = look.Material
+				part.MaterialVariant = look.Variant or ""
 				part.Transparency = look.Transparency or 0
 				n += 1
 			end
 		end
+	end
+	return n
+end
+
+-- Cria/atualiza os MaterialVariant do chão (grama e terra próprias do jogo) em MaterialService.
+function IslandLook.variants(): number
+	local MaterialService = game:GetService("MaterialService")
+	local n = 0
+	for name, v in ISLAND.Variants do
+		local mv = MaterialService:FindFirstChild(name)
+		if not mv then
+			mv = Instance.new("MaterialVariant")
+			mv.Name = name
+			mv.Parent = MaterialService
+		end
+		local variant = mv :: MaterialVariant
+		variant.BaseMaterial = v.Base
+		variant.ColorMap = v.Color
+		variant.StudsPerTile = v.Tile
+		n += 1
 	end
 	return n
 end

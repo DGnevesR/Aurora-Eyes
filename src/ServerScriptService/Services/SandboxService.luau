@@ -14,7 +14,7 @@ local DummyService = require(ServerScriptService.Services.DummyService)
 local EquipmentService = require(ServerScriptService.Services.EquipmentService)
 
 -- Ordem dos suportes de armas ("" = desequipar)
-local RACK = { "", "EspadaCurta", "Espadao", "Machado", "Adagas", "Arco", "Cajado", "Grimorio", "EscudoMadeira", "KatanaDoOcaso", "AgulhaNoturna", "LuaDeFiligrana", "ChamaAlva", "EspinhaAbissal", "LotusCarmim" }
+local RACK = require(ReplicatedStorage.Configs.ArmamentoConfig).SuporteIds
 
 local SandboxService = {}
 

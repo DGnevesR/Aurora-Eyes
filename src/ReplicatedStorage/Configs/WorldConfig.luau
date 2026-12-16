@@ -281,14 +281,21 @@ WorldConfig.Island = {
 	UseOldVegetation = false,
 	-- Cada MeshPart se chama "<objeto>__<Material do Blender>": cor, material e transparência.
 	-- Materiais PBR do Roblox (2022): têm textura, relevo e brilho próprios; a cor tinge a textura.
+	-- Texturas sem emenda do chão (blender/terreno_texturas.py → assets/Terreno/*.png, já enviadas ao Roblox).
+	-- IslandLook.variants() cria os MaterialVariant; a cor do tom continua vindo de Materials.
+	Variants = {
+		TerraAurora = { Base = Enum.Material.Ground, Color = "rbxassetid://102291827878676", Tile = 14 },
+	},
 	Materials = {
-		Grama = { Color = Color3.fromRGB(86, 128, 56), Material = Enum.Material.Grass },
-		GramaClara = { Color = Color3.fromRGB(116, 152, 70), Material = Enum.Material.LeafyGrass },
-		GramaSeca = { Color = Color3.fromRGB(150, 140, 84), Material = Enum.Material.Grass },
+		-- Uma grama só no jogo: a do Terrain (material Grass do Terrain, sem quadriculado). A malha de grama da
+		-- ilha fica invisível (Transparency 1) e o Terrain, que já acompanha o mesmo relevo, aparece no lugar.
+		Grama = { Color = Color3.fromRGB(104, 146, 66), Material = Enum.Material.Grass, Transparency = 1 },
+		GramaClara = { Color = Color3.fromRGB(104, 146, 66), Material = Enum.Material.Grass, Transparency = 1 },
+		GramaSeca = { Color = Color3.fromRGB(150, 140, 84), Material = Enum.Material.Grass, Transparency = 1 },
 		Rocha = { Color = Color3.fromRGB(128, 122, 114), Material = Enum.Material.Rock },
 		RochaEscura = { Color = Color3.fromRGB(82, 78, 76), Material = Enum.Material.Basalt },
 		Penhasco = { Color = Color3.fromRGB(104, 92, 80), Material = Enum.Material.Rock },
-		Terra = { Color = Color3.fromRGB(140, 110, 78), Material = Enum.Material.Ground },
+		Terra = { Color = Color3.fromRGB(150, 118, 84), Material = Enum.Material.Ground, Transparency = 1 }, -- terra pintada no Terrain com borda suave (tools/studio/terra_suave.lua)
 		Areia = { Color = Color3.fromRGB(196, 178, 132), Material = Enum.Material.Sand },
 		-- a água dos rios é Terrain (dá para nadar); a malha fica invisível (só marca onde o rio passa)
 		Agua = { Color = Color3.fromRGB(60, 130, 150), Material = Enum.Material.Glass, Transparency = 1 },
@@ -431,27 +438,31 @@ WorldConfig.BloodMoon = { -- o +15% de dano das magias fica em SpellConfig.Blood
 }
 -- Aurora boreal no céu à noite (Controllers/AuroraSky): fitas de cortina (Beams) com as texturas do
 -- Blender (blender/aurora_tex.py), dobrando no céu, andando devagar e trocando de cor. Vermelha na Lua de Sangue.
+-- A aurora fica LONGE (atrás de qualquer construção/árvore) para só aparecer no céu: tudo que é espaço é multiplicado por K,
+-- o que mantém o tamanho visto (ângulo) igual ao de antes (Distance 430), mas as torres não furam mais as fitas.
+local K = 3.7
 WorldConfig.Aurora = {
 	Textures = {
 		Cortina = "rbxassetid://123611045757198", -- raios + borda brilhante embaixo
 		Veu = "rbxassetid://83366459215130", -- véu suave por cima (lilás)
 	},
-	Height = 150, -- borda de baixo da cortina, acima da câmera (studs)
-	Distance = 430, -- do centro das fitas até a câmera, no plano (a névoa esconde se for longe demais)
+	Height = 150 * K, -- borda de baixo da cortina, acima da câmera (studs)
+	Distance = 430 * K, -- do centro das fitas até a câmera, no plano (a névoa esconde se for longe demais)
 	Ribbons = 5, -- fitas no céu
-	Points = 9, -- pontos por fita (cada trecho entre dois pontos é um Beam curvo)
-	Length = 820, -- comprimento de cada fita (studs)
-	CurtainHeight = 150, -- altura da cortina
-	VeilHeight = 170, -- altura do véu de cima
+	Points = 9, -- pontos de controle por fita (a forma das dobras)
+	Subdivide = 4, -- cada trecho vira 4 Beams seguindo a curva (AuroraSky.smooth)
+	Length = 820 * K, -- comprimento de cada fita (studs)
+	CurtainHeight = 150 * K, -- altura da cortina
+	VeilHeight = 170 * K, -- altura do véu de cima
 	VeilOverlap = 0.45, -- quanto o véu desce por cima da cortina (fração da altura dela)
-	Fold = 240, -- tamanho das dobras em S das fitas
+	Fold = 240 * K, -- tamanho das dobras em S das fitas
 	FoldWaves = 2.2, -- quantas dobras cabem numa fita
 	Sway = 0.06, -- velocidade com que as dobras mudam de forma (rad/s)
 	Drift = 0.006, -- velocidade com que as fitas giram pelo céu (rad/s)
-	Bob = 18, -- sobe e desce lento (studs)
-	TextureLength = 230, -- studs por volta da textura
+	Bob = 18 * K, -- sobe e desce lento (studs)
+	TextureLength = 230 * K, -- studs por volta da textura
 	TextureSpeed = 0.05, -- raios rolando ao longo da fita
-	Segments = 14, -- partes de cada Beam (curva lisa)
+	Segments = 8, -- partes de cada Beam (curva lisa)
 	Brightness = 1.6,
 	ColorSpeed = 0.018, -- voltas da paleta por segundo (a cor corre ao longo da fita)
 	ColorSpread = 0.9, -- quantas cores da paleta cabem ao longo de uma fita
@@ -472,27 +483,26 @@ WorldConfig.Aurora = {
 		rgb(210, 130, 255),
 		rgb(110, 110, 255),
 	},
-	BloodColors = { rgb(255, 60, 80), rgb(230, 30, 60), rgb(255, 110, 90) },
-	BloodVeilColors = { rgb(150, 20, 60), rgb(200, 40, 90) },
+	BloodColors = { rgb(255, 70, 80), rgb(255, 40, 60), rgb(255, 120, 95) },
+	BloodVeilColors = { rgb(220, 40, 80), rgb(255, 70, 110) },
+	BloodBoost = 1.6, -- na Lua de Sangue a aurora fica mais forte (multiplica a opacidade)
+	BloodBrightness = 2.4,
+	BloodScale = 0.3, -- na Lua de Sangue a aurora fica a 30% da distância (a névoa vermelha é densa)
 }
--- Fases da lua (Controllers/MoonSky): a lua do céu é um BillboardGui com a textura pintada no Blender
--- (blender/moon_tex.py → assets/meshes/Luas.fbx). A fase segue a contagem de noites (Cycle); na Lua de
--- Sangue a lua vira a vermelha. A lua padrão do Roblox fica escondida.
+-- Fases da lua (Controllers/MoonSky): é a própria lua do Roblox (Sky.MoonTextureId), com o desenho
+-- pintado no Blender (blender/moon_tex.py → assets/moon/Ceu_*.png: disco com a borda escurecida e um
+-- brilho suave em volta). Fica atrás de tudo e nasce/se põe com o relógio do DayNightService.
+-- A fase segue a contagem de noites (Cycle); na Lua de Sangue a lua vira a vermelha.
 WorldConfig.Moon = {
 	Textures = {
-		Padrao = "rbxassetid://82876175858512",
-		Cheia = "rbxassetid://72895853656574", -- a padrão mais clara e com halo maior
-		Minguante = "rbxassetid://120429931221176",
-		Sangue = "rbxassetid://135150176349484",
+		Padrao = "rbxassetid://95272132648277",
+		Cheia = "rbxassetid://79842856397296", -- a padrão mais clara e com brilho maior
+		Minguante = "rbxassetid://75129831642697", -- crescente: o lado escuro é transparente (céu aparece)
+		Sangue = "rbxassetid://91622685786803",
 	},
 	Cycle = { "Padrao", "Minguante", "Cheia", "Padrao" }, -- noite 1, 2, 3, 4, 5... (repete)
-	Size = { Padrao = 28, Minguante = 28, Cheia = 38, Sangue = 32 }, -- tamanho no céu (graus do BillboardGui, com o halo)
-	Brightness = { Padrao = 1, Minguante = 1, Cheia = 1.35, Sangue = 1.15 },
-	Distance = 1500, -- do céu até a câmera (studs); só muda a profundidade, não o tamanho visto
-	MinElevation = -0.08, -- abaixo do horizonte some
-	FadeSpeed = 0.6, -- aparece/some ao anoitecer/amanhecer
+	Size = { Padrao = 15, Minguante = 15, Cheia = 19, Sangue = 17 }, -- Sky.MoonAngularSize (graus; a padrão do Roblox é 11)
 }
-
 ---------------------------------------------------------------------------
 -- Descobertas e ambiente
 ---------------------------------------------------------------------------

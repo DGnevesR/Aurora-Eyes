@@ -9,6 +9,8 @@ local ItemVisuals = require(ReplicatedStorage.Shared.ItemVisuals)
 
 local ItemIcon = {}
 
+task.spawn(ItemVisuals.preload) -- malhas dos armamentos em segundo plano (ícones do inventário)
+
 function ItemIcon.view(parent: Instance, props: { [string]: any }?): ViewportFrame
 	local v = Instance.new("ViewportFrame")
 	v.Name = "Item"

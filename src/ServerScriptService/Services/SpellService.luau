@@ -19,6 +19,7 @@ local ServerScriptService = game:GetService("ServerScriptService")
 
 local ElementConfig = require(ReplicatedStorage.Configs.ElementConfig)
 local GameConfig = require(ReplicatedStorage.Configs.GameConfig)
+local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
 local SupportConfig = require(ReplicatedStorage.Configs.SupportConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
@@ -193,7 +194,7 @@ end
 local function castStaff(player: Player, aim: Vector3)
 	local character = aliveCharacter(player)
 	local weapon = player:GetAttribute(A.MainHand)
-	if not character or weapon ~= "Cajado" or not CombatService.canCast(player) then
+	if not character or not ItemConfig.isStaff(weapon) or not CombatService.canCast(player) then
 		return
 	end
 	local bolt = SpellConfig.StaffBolt

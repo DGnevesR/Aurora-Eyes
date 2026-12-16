@@ -21,7 +21,7 @@ local TerrainGen = require(script.Parent.TerrainGen)
 local Generate = {}
 
 local spot = Structures.spot
-local RACK = { "", "EspadaCurta", "Espadao", "Machado", "Adagas", "Arco", "Cajado", "Grimorio", "KatanaDoOcaso", "AgulhaNoturna", "LuaDeFiligrana", "ChamaAlva", "EspinhaAbissal", "LotusCarmim" }
+local RACK = require(game:GetService("ReplicatedStorage").Configs.ArmamentoConfig).SuporteIds
 
 function Generate.terrain(first: number, last: number): number
 	return TerrainGen.generate(first, last)

@@ -8,6 +8,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 local SpellConfig = require(ReplicatedStorage.Configs.SpellConfig)
 local SupportConfig = require(ReplicatedStorage.Configs.SupportConfig)
 local Keys = require(ReplicatedStorage.Shared.Keys)
@@ -277,7 +278,7 @@ function SpellController.staffBolt()
 end
 
 function SpellController.hasStaff(): boolean
-	return player:GetAttribute(A.MainHand) == "Cajado"
+	return ItemConfig.isStaff(player:GetAttribute(A.MainHand))
 end
 
 ---------------------------------------------------------------------------

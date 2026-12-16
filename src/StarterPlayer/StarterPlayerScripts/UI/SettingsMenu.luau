@@ -17,6 +17,7 @@ local Keybinds = require(script.Parent.Parent.Controllers.Keybinds)
 local Theme = require(script.Parent.Theme)
 local Notifications = require(script.Parent.Notifications)
 local SkyTestSection = require(script.Parent.SkyTestSection)
+local VisualProfile = require(script.Parent.Parent.Controllers.VisualProfile)
 
 local SettingsMenu = {}
 
@@ -186,6 +187,21 @@ function SettingsMenu.Start()
 	})
 	reset.Parent = content
 	local keysEndY = 230 + #KeybindConfig.Actions * 36 + 4 + 30
+	-- Perfil visual "Aurora Encantada" (Controllers/VisualProfile): liga/desliga para comparar
+	local visual = Theme.button({
+		Name = "VisualAurora",
+		Position = UDim2.fromOffset(0, keysEndY + 12),
+		Size = UDim2.new(1, 0, 0, 30),
+		Text = "",
+	})
+	visual.Parent = content
+	local function refreshVisual()
+		visual.Text = if VisualProfile.isEnabled() then "Visual Aurora: ligado" else "Visual Aurora: desligado"
+	end
+	refreshVisual()
+	VisualProfile.Changed.Event:Connect(refreshVisual)
+	visual.Activated:Connect(VisualProfile.toggle)
+	keysEndY += 12 + 30
 	-- Só no Studio: hora do dia, fase da lua e aurora (devolve o Y onde a seção termina)
 	local endY = SkyTestSection.build(content, keysEndY + 18)
 	content.CanvasSize = UDim2.fromOffset(0, math.max(endY, keysEndY) + 12)

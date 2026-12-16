@@ -8,6 +8,9 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AssetService = game:GetService("AssetService")
+local ArmamentoConfig = require(ReplicatedStorage.Configs.ArmamentoConfig)
+local ArmamentoData = require(script.Parent.ArmamentoData)
 local ItemConfig = require(ReplicatedStorage.Configs.ItemConfig)
 
 local ItemVisuals = {}
@@ -257,8 +260,139 @@ local function fromMeshes(itemId: string): Model?
 	return model
 end
 
+-- Armamento Gemini (Shared/ArmamentoData): corpo 3D com textura + casca de brilho (Neon), luz e partículas.
+-- A malha só pode ser criada por AssetService:CreateMeshPartAsync (yield na 1ª vez; depois vem do cache).
+local templates: { [string]: Model } = {}
+local building: { [string]: { thread } } = {}
+
+local function meshPart(id: string, size: Vector3, name: string): MeshPart?
+	local ok, mp = pcall(function()
+		return AssetService:CreateMeshPartAsync(Content.fromUri(id))
+	end)
+	if not ok or not mp then
+		warn("[ItemVisuals] malha " .. id .. " não carregou: " .. tostring(mp))
+		return nil
+	end
+	local part = mp :: MeshPart
+	part.Name = name
+	part.Size = size
+	part.Anchored = false
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Massless = true
+	part.CastShadow = false
+	return part
+end
+
+local function buildArmamento(itemId: string): Model?
+	local data = ArmamentoData[itemId]
+	if not data then
+		return nil
+	end
+	local tipo = ArmamentoConfig.Tipos[data.Tipo]
+	local k = tipo.Escala or 1
+	local tamanho = data.Tamanho * k
+	local L = tamanho.Y
+	local model = Instance.new("Model")
+	model.Name = itemId
+	local handle = part(model, "Handle", Vector3.new(0.2, 0.2, 0.2), CFrame.identity, Color3.new(1, 1, 1))
+	handle.Transparency = 1
+	local grip = Instance.new("Attachment")
+	grip.Name = "Grip"
+	-- Empunhadura: o cabo fica na palma (Grip), a arma inclinada um pouco para a frente para não atravessar o braço
+	grip.CFrame = CFrame.new(0, 0, tipo.Afastar or 0) * CFrame.Angles(math.rad(tipo.Inclinar or 0), 0, 0)
+	grip.Parent = handle
+	model.PrimaryPart = handle
+	-- a mão fica a GripFrac do comprimento, contando da ponta de trás; Ponta = -1 inverte a malha
+	local flip = if data.Ponta < 0 then CFrame.Angles(0, 0, math.pi) else CFrame.identity
+	flip = flip * CFrame.Angles(0, math.rad(tipo.Girar or 0), 0)
+	if tipo.VirarCostas then
+		flip = flip * CFrame.Angles(0, math.pi, 0)
+	end
+	local center = CFrame.new(0, L / 2 - tipo.GripFrac * L, 0) * flip
+	local corpo = meshPart(data.Malha, tamanho, "Corpo")
+	if not corpo then
+		model:Destroy()
+		return nil
+	end
+	corpo.TextureID = data.Textura
+	corpo.CFrame = center
+	corpo.Parent = model
+	weld(handle, corpo)
+	if data.Brilho then
+		local conj = ArmamentoConfig.conjunto(data.Conj)
+		local cor = if conj then conj.Cor else Color3.new(1, 1, 1)
+		local b = meshPart(data.Brilho.Malha, data.Brilho.Tamanho * k, "Brilho")
+		if b then
+			b.Material = Enum.Material.Neon
+			b.Color = cor
+			b.Transparency = ArmamentoConfig.Brilho.Transparencia
+			b.CFrame = center * CFrame.new(data.Brilho.Offset * k)
+			b.Parent = model
+			weld(handle, b)
+			local luz = Instance.new("PointLight")
+			luz.Name = "LuzBrilho"
+			luz.Color = cor
+			luz.Brightness = ArmamentoConfig.Brilho.LuzBrilho
+			luz.Range = ArmamentoConfig.Brilho.LuzAlcance
+			luz.Shadows = false
+			luz.Parent = b
+			addGlow(b, cor)
+		end
+	end
+	if tipo.WeaponType == "Staff" then
+		local tip = Instance.new("Attachment")
+		tip.Name = "Tip"
+		tip.Position = Vector3.new(0, L - tipo.GripFrac * L, 0)
+		tip.Parent = handle
+	end
+	local conjunto = ArmamentoConfig.conjunto(data.Conj)
+	local trail = if conjunto then conjunto.Cor else (ArmamentoConfig.Katanas[itemId] :: any).Cor
+	model:SetAttribute("TrailA", trail)
+	model:SetAttribute("TrailB", trail:Lerp(Color3.new(1, 1, 1), 0.5))
+	return model
+end
+
+-- Modelo-base do item (cache). Pode yieldar na primeira vez.
+local function armamentoTemplate(itemId: string): Model?
+	local cached = templates[itemId]
+	if cached then
+		return cached
+	end
+	local waiting = building[itemId]
+	if waiting then
+		table.insert(waiting, coroutine.running())
+		coroutine.yield()
+		return templates[itemId]
+	end
+	building[itemId] = {}
+	local model = buildArmamento(itemId)
+	if model then
+		templates[itemId] = model
+	end
+	local threads = building[itemId]
+	building[itemId] = nil
+	for _, th in threads do
+		task.spawn(th)
+	end
+	return model
+end
+
+-- Carrega todos os armamentos em paralelo (chamar uma vez ao iniciar; evita travar na 1ª equipada)
+function ItemVisuals.preload()
+	for itemId in ArmamentoData do
+		task.spawn(armamentoTemplate, itemId)
+	end
+end
 -- Retorna um modelo novo (clone) do item, com Attachment "Grip"
 function ItemVisuals.build(itemId: string): Model
+	if ArmamentoData[itemId] then
+		local template = armamentoTemplate(itemId)
+		if template then
+			return template:Clone()
+		end
+	end
 	local meshModel = fromMeshes(itemId)
 	if meshModel then
 		return meshModel

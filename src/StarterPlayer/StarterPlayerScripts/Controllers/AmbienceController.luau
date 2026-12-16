@@ -13,6 +13,7 @@ local WorldConfig = require(ReplicatedStorage.Configs.WorldConfig)
 local RegionBanner = require(script.Parent.Parent.UI.RegionBanner)
 local AuroraSky = require(script.Parent.AuroraSky)
 local MoonSky = require(script.Parent.MoonSky)
+local VisualProfile = require(script.Parent.VisualProfile)
 
 local AmbienceController = {}
 
@@ -69,6 +70,8 @@ local function targetFor(region: WorldConfig.Region): State
 		end
 		t.OutdoorAmbient = Color3.fromRGB(140, 60, 65)
 	end
+	-- perfil visual "Aurora Encantada" (Configs/VisualConfig), se estiver ligado
+	VisualProfile.adjust(t, night)
 	return t
 end
 

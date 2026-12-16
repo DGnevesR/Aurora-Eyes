@@ -33,6 +33,7 @@ local ORDER: { Instance } = {
 	UI:WaitForChild("BossBar"),
 	Controllers:WaitForChild("DamageNumbers"),
 	Controllers:WaitForChild("AmbienceController"),
+	Controllers:WaitForChild("VisualProfile"), -- visual "Aurora Encantada"
 	Controllers:WaitForChild("VillageFX"),
 	Controllers:WaitForChild("YggdrasilFX"),
 	Controllers:WaitForChild("CharacterAnimator"),

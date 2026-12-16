@@ -366,6 +366,7 @@ function EquipmentService.toggle(player: Player, slot: string): boolean
 end
 
 function EquipmentService.Start()
+	task.spawn(ItemVisuals.preload) -- carrega as malhas dos armamentos em paralelo
 	Net.on(Keys.Remotes.EquipItem.Name, function(player, itemId, slot)
 		if not Net.Validate.string(itemId, 40) then
 			return
