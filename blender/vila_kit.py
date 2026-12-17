@@ -17,11 +17,11 @@ TILE = {
     "Terra": 12.0, "Musgo": 4.0, "Ferro": 3.0, "Flores": 2.5, "Ervas": 2.0, "Agua": 4.0,
     "Carvao": 2.0, "Brasa": 2.0, "Cantaria": 11.0, "Bronze": 3.0, "Cobre": 8.0, "Runa": 2.0,
     "LonaVermelha": 7.0, "LonaAzul": 7.0, "LonaVerde": 7.0, "LonaAmarela": 7.0, "Folhas": 5.0, "Fruta": 1.0,
-    "Celeiro": 6.0, "Feno": 3.0, "Couve": 2.5,
+    "Celeiro": 6.0, "Feno": 3.0, "Couve": 2.5, "Paralelepipedo": 10.0,
 }
 GRAIN = {"Madeira", "Tabuas"}  # veio ao longo do lado mais comprido da peça
 KEEP_UV = {"Telhado", "Lenha"}  # UVs presas à geometria (fileiras de telha, topo de tora): escalam junto
-UNIT = {"Janela", "Luz", "Vitral", "Rosacea", "Relogio", "Estandarte", "Brasao", "Guilda"}  # a face inteira = a imagem inteira (0–1)
+UNIT = {"Janela", "Luz", "Vitral", "Rosacea", "Relogio", "Estandarte", "Brasao", "Guilda", "Selo", "Entalhe"}  # a face inteira = a imagem inteira (0–1)
 ROUGH = {"Ferro": 0.5, "Janela": 0.25, "Luz": 0.3, "Vitral": 0.2, "Bronze": 0.45, "Cobre": 0.5}
 
 _materials = {}

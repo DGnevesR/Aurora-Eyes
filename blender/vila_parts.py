@@ -110,19 +110,26 @@ def gable_timber(k, w, half, z_e, z_r):
 
 
 # ---- volumes --------------------------------------------------------------------------------------
-def attic(k, c, yaw, length, half, z_e, z_r, mat="Reboco"):
-    """Prisma triangular (sótão/empenas) com a cumeeira ao longo de x local."""
+def attic(k, c, yaw, length, half, z_e, z_r, mat="Reboco", inner=None):
+    """Prisma triangular (sótão/empenas) com a cumeeira ao longo de x local. inner: material das faces
+    inclinadas (por baixo do telhado) — escuro nas casas em ruína, para os buracos do telhado mostrarem
+    o vão do sótão."""
     T = Rz(yaw)
     C = Vector((c[0], c[1], 0))
     tri = [C + T @ Vector((-length / 2, -half, z_e)), C + T @ Vector((-length / 2, half, z_e)),
            C + T @ Vector((-length / 2, 0, z_r))]
-    k.extrude(tri, T @ Vector((length, 0, 0)), mat)
+    if inner:
+        k.extrude(tri, T @ Vector((length, 0, 0)), inner, cap_mat=mat)
+    else:
+        k.extrude(tri, T @ Vector((length, 0, 0)), mat)
 
 
 def roof(k, c, yaw, length, half, z_e, z_r, ov_x=1.2, ov_y=1.2, moss=4, barge=True, ridge=True, step=1.15,
-         sides=(-1, 1), cuts=()):
+         sides=(-1, 1), cuts=(), holes=()):
     """Telhado de duas águas: fileiras de telhas sobrepostas (cada fileira = uma da textura), forro,
-    tábuas de beira e cumeeira. Cumeeira ao longo de x local; yaw gira tudo."""
+    tábuas de beira e cumeeira. Cumeeira ao longo de x local; yaw gira tudo.
+    holes: buracos de ruína (lado, x0, x1, f0, f1) — x ao longo da cumeeira, f = fração da água (0 = beiral,
+    1 = cumeeira); no buraco faltam telhas e forro e ficam os caibros (alguns quebrados) e ripas soltas."""
     T = Rz(yaw)
     C = Vector((c[0], c[1], 0))
     rise = z_r - z_e
@@ -140,7 +147,51 @@ def roof(k, c, yaw, length, half, z_e, z_r, ov_x=1.2, ov_y=1.2, moss=4, barge=Tr
         base = Vector((0, side * eave_y, eave_z))
         xa = Vector((-1, 0, 0)) if side > 0 else Vector((1, 0, 0))
         R = Matrix((xa, up, nrm)).transposed()
-        k.box(C + T @ (base + up * (slope / 2) + nrm * 0.1), (L, slope, 0.3), "Madeira", rot=T @ R, base=False)
+        meus = [h for h in holes if h[0] == side]
+        # forro: retângulo inteiro menos os buracos
+        rects = [(-L / 2, L / 2, 0.0, 1.0)]
+        for (_, hx0, hx1, hf0, hf1) in meus:
+            novo = []
+            for (x0, x1, f0, f1) in rects:
+                if x1 <= hx0 or x0 >= hx1 or f1 <= hf0 or f0 >= hf1:
+                    novo.append((x0, x1, f0, f1))
+                    continue
+                if f0 < hf0:
+                    novo.append((x0, x1, f0, hf0))
+                if f1 > hf1:
+                    novo.append((x0, x1, hf1, f1))
+                if x0 < hx0:
+                    novo.append((x0, hx0, max(f0, hf0), min(f1, hf1)))
+                if x1 > hx1:
+                    novo.append((hx1, x1, max(f0, hf0), min(f1, hf1)))
+            rects = novo
+        for (x0, x1, f0, f1) in rects:
+            if x1 - x0 < 0.05 or f1 - f0 < 0.005:
+                continue
+            k.box(C + T @ (base + up * (slope * (f0 + f1) / 2) + nrm * 0.1 + Vector(((x0 + x1) / 2, 0, 0))),
+                  (x1 - x0, slope * (f1 - f0), 0.3), "Madeira", rot=T @ R, base=False)
+        # caibros e ripas à mostra nos buracos
+        for (_, hx0, hx1, hf0, hf1) in meus:
+            x = hx0 + 0.7
+            while x < hx1 - 0.3:
+                pa = base + up * (slope * max(0.0, hf0 - 0.06)) + nrm * 0.15 + Vector((x, 0, 0))
+                fb = min(1.0, hf1 + 0.06)
+                if k.rnd.random() < 0.35:  # quebrado: acaba no meio e cai para dentro
+                    fm = hf0 + (hf1 - hf0) * k.rnd.uniform(0.35, 0.7)
+                    pb = base + up * (slope * fm) - nrm * k.rnd.uniform(0.6, 1.6) + Vector((x + k.rnd.uniform(-0.6, 0.6), 0, 0))
+                else:
+                    pb = base + up * (slope * fb) + nrm * 0.15 + Vector((x, 0, 0))
+                k.beam(C + T @ pa, C + T @ pb, 0.5, 0.6, "Madeira", up=T @ nrm)
+                x += k.rnd.uniform(1.6, 2.2)
+            f = hf0 + 0.08
+            while f < hf1 - 0.05:
+                if k.rnd.random() < 0.55:
+                    a0 = hx0 - 0.3 + k.rnd.uniform(0, 0.8)
+                    a1 = hx1 + 0.3 - k.rnd.uniform(0, (hx1 - hx0) * 0.6)
+                    pa = base + up * (slope * f) + nrm * 0.5 + Vector((a0, 0, 0))
+                    pb = base + up * (slope * (f + k.rnd.uniform(-0.04, 0.04))) + nrm * 0.5 + Vector((a1, 0, 0))
+                    k.beam(C + T @ pa, C + T @ pb, 0.3, 0.2, "Tabuas", up=T @ nrm)
+                f += k.rnd.uniform(0.1, 0.16)
         tilt = Matrix.Rotation(-math.radians(4.0), 3, "X")
         for i in range(rows):
             cc = base + up * (st * (i + 0.62)) + nrm * (0.45 + 0.02 * i)
@@ -164,6 +215,22 @@ def roof(k, c, yaw, length, half, z_e, z_r, ov_x=1.2, ov_y=1.2, moss=4, barge=Tr
                         kept.append((a0, cx - wv_))
                     if a1 > cx + wv_:
                         kept.append((cx + wv_, a1))
+                segs = kept
+            frow = (i + 0.62) / rows
+            for (_, hx0, hx1, hf0, hf1) in meus:
+                if not (hf0 <= frow <= hf1):
+                    continue
+                j0, j1 = k.rnd.uniform(-0.9, 0.9), k.rnd.uniform(-0.9, 0.9)  # borda irregular
+                c0, c1 = hx0 + j0, hx1 + j1
+                kept = []
+                for (a0, a1) in segs:
+                    if a1 <= c0 or a0 >= c1:
+                        kept.append((a0, a1))
+                        continue
+                    if a0 < c0:
+                        kept.append((a0, c0))
+                    if a1 > c1:
+                        kept.append((c1, a1))
                 segs = kept
             for (a0, a1) in segs:
                 if a1 - a0 < 0.3:
@@ -199,7 +266,24 @@ def lean_roof(k, w, s0, s1, z_hi, z_lo, depth, mat="Tabuas"):
 
 
 # ---- aberturas ------------------------------------------------------------------------------------
-def window(k, w, s, zb, ww=2.8, hh=2.8, shutters=True, flowers=False, out0=0.0):
+def window(k, w, s, zb, ww=2.8, hh=2.8, shutters=True, flowers=False, out0=0.0, broken=False):
+    if broken:  # vidro quebrado: vão escuro e uma veneziana caída de lado
+        w.box(k, s, zb, (ww, 0.2, hh), "Carvao", out=out0 + 0.1)
+        for (a, b) in (((-0.5, 0.2), (-0.1, 0.9)), ((0.25, 0.0), (0.5, 0.55))):
+            k.beam(w.p(s + a[0] * ww, zb + a[1] * hh, out0 + 0.2), w.p(s + b[0] * ww, zb + b[1] * hh, out0 + 0.2), 0.12, 0.06,
+                   "Janela", up=w.n)
+        w.box(k, s, zb + hh, (ww + 0.6, 0.45, 0.4), "Madeira", out=out0 + 0.22)
+        w.box(k, s, zb - 0.35, (ww + 0.9, 0.7, 0.35), "Madeira", out=out0 + 0.35)
+        for x in (s - ww / 2 - 0.15, s + ww / 2 + 0.15):
+            w.box(k, x, zb, (0.3, 0.45, hh), "Madeira", out=out0 + 0.22)
+        if shutters:
+            w.box(k, s - ww / 2 - 0.85, zb - 0.1, (1.45, 0.22, hh + 0.2), "Tabuas", out=out0 + 0.5, rot=Rz(-0.12))
+            w.box(k, s + ww / 2 + 0.6, zb - 0.9, (1.45, 0.22, hh + 0.2), "Tabuas", out=out0 + 0.9,
+                  rot=Rz(0.5) @ Matrix.Rotation(0.35, 3, "Y"))
+        if flowers:
+            w.box(k, s, zb - 1.15, (ww + 0.6, 1.0, 0.8), "Tabuas", out=out0 + 0.75)
+            k.blob(w.p(s, zb - 0.4, out0 + 0.75), ww / 2 + 0.1, 0.55, 0.5, "Musgo", n=7)
+        return
     w.box(k, s, zb, (ww, 0.2, hh), "Janela", out=out0 + 0.1)
     w.box(k, s, zb + hh, (ww + 0.6, 0.45, 0.4), "Madeira", out=out0 + 0.22)
     w.box(k, s, zb - 0.35, (ww + 0.9, 0.7, 0.35), "Madeira", out=out0 + 0.35)

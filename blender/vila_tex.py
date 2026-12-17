@@ -524,3 +524,11 @@ TEXTURES.update(_EXTRA_T)
 from vila_tex_praca import EXTRA as _EXTRA_P  # noqa: E402
 
 TEXTURES.update(_EXTRA_P)
+
+from vila_tex_ponte import EXTRA as _EXTRA_PO  # noqa: E402
+
+TEXTURES.update(_EXTRA_PO)
+
+from vila_tex_ruinas import EXTRA as _EXTRA_RU  # noqa: E402
+
+TEXTURES.update(_EXTRA_RU)
